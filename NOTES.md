@@ -80,3 +80,15 @@ i686-w64-mingw32-gcc -O2 -shared -o fantom-stub/fantom.dll fantom-stub/fantom_st
     Robogator, Alpha Rex; 132 MB, de/en/fr/nl). Its pages need helper functions that exist only in
     the 2.0 `academy2.js` (`setHeaderText`, `getTranslationForNode`).
   - Both versions ship the Color Sensor / Color Lamp blocks, so the 2.0 example programs should open in 2.1.
+
+## EV3 Classroom 1.5.3 (EV3_Classroom_Windows_1.5.3_Global.msi) – 2026-12-19
+Not related to NXT-G. A different, Scratch-based program for the EV3 brick only (LEGO codename
+"Flipper", shared with SPIKE): the MSI installs one .NET 5 single-file `f_flipper_windows.exe`
+(CefSharp/Chromium embedding a web app). The web app and its content are 660 GUID-named manifest
+resources in the main assembly; `assets.map.json` maps them back to paths.
+- Offline content (`assets/prepacked`): 4 EV3 core-set models (Gyro Boy, Color Sorter, …) and
+  3 getting-started activities, as JSON step lists for the Scratch app, building instructions
+  as one WebM video per model, PNGs. No NXT-G programs (.rbt) and no HTML pages.
+- The unit plans (lessons) are downloaded at runtime from legocdn.com / education.lego.com.
+- Not usable in the NXT-G Robot Educator: Gecko 1.7 cannot play WebM or run the Scratch app,
+  the programs are EV3 Scratch blocks, and the models need EV3 parts.
