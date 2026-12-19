@@ -2,13 +2,16 @@
 # Add the retail NXT 2.0 "Robo-Center" tutorials as an extra section to the
 # Education NXT-G 2.1 "Robot Educator".
 #
-#   install-robocenter.sh EDU_DIR RETAIL_DIR   install (or update)
-#   install-robocenter.sh --remove EDU_DIR     undo
+#   install-robocenter.sh EDU_DIR SOURCE      install (or update)
+#   install-robocenter.sh --remove EDU_DIR    undo
 #
-# EDU_DIR / RETAIL_DIR are the installed program folders (the ones containing
-# MINDSTORMSNXT.exe), e.g. .../drive_c/Program Files/LEGO Software/LEGO MINDSTORMS Edu NXT
-# and .../LEGO MINDSTORMS NXT. Nothing is downloaded and no LEGO content leaves your
-# machine: the 2.0 tutorial app is copied from your own retail install into
+# EDU_DIR is the installed Education program folder (the one containing MINDSTORMSNXT.exe),
+# e.g. .../drive_c/Program Files/LEGO Software/LEGO MINDSTORMS Edu NXT.
+# SOURCE is one of: the NXT 2.0 disc image (.iso/.img), the disc (mounted or copied), or an
+# installed NXT 2.0 program folder (.../LEGO MINDSTORMS NXT). From a disc NXT 2.0 is not
+# installed; its tutorials are unpacked directly (needs 7z for an image, and cabextract).
+# Nothing is downloaded and no LEGO content leaves your machine: the 2.0 tutorial app is
+# copied from your own disc or install into
 #   EDU_DIR/engine/EditorVIs/Academy Content/robocenter/
 # and the Robot Educator start page gets one more button that opens it (marked with
 # "robocenter-mod" comments so it can be replaced or removed again).
@@ -65,9 +68,37 @@ if [ $remove -eq 1 ]; then
     exit 0
 fi
 
-ret="$2/$CONTENT"
-[ -f "$ret/main.html" ] && [ -d "$ret/activities/vehicles" ] ||
-    { echo "not a retail NXT 2.0 install (no Robo-Center content): $2" >&2; exit 1; }
+here=$(cd "$(dirname "$0")" && pwd)
+src=$2
+tmp=
+cleanup() { rc=$?; if [ -n "$tmp" ]; then rm -rf "$tmp"; fi; exit $rc; }
+trap cleanup EXIT
+
+# unpack the tutorials from the disc's main package (Products/LEGO_Retail_Neutral/.../Mindstorms.msi)
+from_disc() {    # $1 = folder with the disc's files
+    command -v cabextract >/dev/null || { echo "cabextract is needed to unpack the disc's package" >&2; exit 1; }
+    msi=$(find "$1" -ipath '*products/lego_retail_neutral/*' -iname 'mindstorms.msi' | head -n 1)
+    [ -n "$msi" ] || { echo "no NXT 2.0 package (Products/LEGO_Retail_Neutral/.../Mindstorms.msi) in $src" >&2; exit 1; }
+    python3 -I "$here/msi_files.py" extract "$msi" "$tmp/msi" "$CONTENT/"
+    ret=$(find "$tmp/msi" -type d -path "*/$CONTENT" | head -n 1)
+}
+
+if [ -f "$src/$CONTENT/main.html" ]; then
+    ret="$src/$CONTENT"                                       # installed NXT 2.0
+elif [ -d "$src" ]; then
+    tmp=$(mktemp -d); from_disc "$src"                         # disc folder
+elif [ -f "$src" ]; then
+    command -v 7z >/dev/null || { echo "7z is needed to read $src (package p7zip-full / 7zip)" >&2; exit 1; }
+    tmp=$(mktemp -d)
+    echo "unpacking the NXT 2.0 package from $src ..."
+    7z x -y -bso0 -bsp0 -o"$tmp/disc" "$src" -ir!'Products/LEGO_Retail_Neutral/*' ||
+        { echo "cannot read $src as a disc image" >&2; exit 1; }
+    from_disc "$tmp/disc"
+else
+    echo "not found: $src" >&2; exit 1
+fi
+[ -n "${ret:-}" ] && [ -f "$ret/main.html" ] && [ -d "$ret/activities/vehicles" ] ||
+    { echo "no NXT 2.0 Robo-Center content found in $src" >&2; exit 1; }
 
 # 1. copy the 2.0 tutorial app (replacing an older copy)
 rm -rf "$dest"

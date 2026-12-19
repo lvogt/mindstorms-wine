@@ -14,27 +14,31 @@ install as a subfolder and links the two:
 - `robocenter/main.html` – a "« Robot Educator" link back
 
 The changed spots are marked with `robocenter-mod` comments. Nothing of LEGO's content is
-part of this repository: the script copies from your own installs.
+part of this repository: the script copies from your own disc or install.
 
 ## Usage
-You need both programs installed, e.g. in two wine prefixes. The retail 2.0 disc's
-`setup.exe` does not run under wine, but its two MSI packages install fine:
+NXT 2.0 does **not** need to be installed: the script reads the tutorials straight from the
+retail NXT 2.0 disc (as an image, a mounted disc or a copy of it). An installed NXT 2.0 works too.
 ```sh
-7z x -o/tmp/nxt20 mindstorms.img                     # or a mounted disc
-cd /tmp/nxt20/Products/LEGO_Retail_Neutral/NXT_LEGO_MS && wine msiexec /i Mindstorms.msi /qn ADDLOCAL=ALL
-cd ../../LEGO_Retail_German/LEGO_Ger && wine msiexec /i MindstormsGer.msi /qn ADDLOCAL=ALL   # your language
-```
-(`ADDLOCAL=ALL` is required, otherwise nothing is copied.) Then:
-```sh
-./install-robocenter.sh \
-    "$EDU_PREFIX/drive_c/Program Files/LEGO Software/LEGO MINDSTORMS Edu NXT" \
-    "$RETAIL_PREFIX/drive_c/Program Files/LEGO Software/LEGO MINDSTORMS NXT"
-./install-robocenter.sh --remove "$EDU_PREFIX/drive_c/Program Files/LEGO Software/LEGO MINDSTORMS Edu NXT"
+EDU="$WINEPREFIX/drive_c/Program Files/LEGO Software/LEGO MINDSTORMS Edu NXT"
+./install-robocenter.sh "$EDU" mindstorms.img        # disc image (.iso/.img)
+./install-robocenter.sh "$EDU" /media/cdrom          # or the disc / a copy of it
+./install-robocenter.sh "$EDU" "$OTHER_PREFIX/drive_c/Program Files/LEGO Software/LEGO MINDSTORMS NXT"
+./install-robocenter.sh --remove "$EDU"
 ```
 Running it again replaces the previous copy. `--remove` restores `main.html` exactly.
-Needs `python3`; uses about 130 MB.
+Needs `python3`, plus `cabextract` for a disc and `7z` for an image; uses about 130 MB.
+
+From a disc, `msi_files.py` (no dependencies besides 7z and cabextract) reads the tables of the
+disc's main package `Products/LEGO_Retail_Neutral/NXT_LEGO_MS/Mindstorms.msi` and unpacks the
+3133 tutorial files from its `mib.cab` – byte-identical to what the NXT 2.0 installer puts on disk.
+
+To install NXT 2.0 itself under wine (not needed for this mod): its `setup.exe` does not run,
+but `wine msiexec /i Mindstorms.msi /qn ADDLOCAL=ALL` plus the language package
+(e.g. `Products/LEGO_Retail_German/LEGO_Ger/MindstormsGer.msi`) does.
 
 ## Tested (NXT-G 2.1 Education, German, wine 10)
+- sources: disc image, a disc copy, installed NXT 2.0 – all three give identical files
 - Robo-Center button, the four categories, model pages, building and programming slide shows
 - example programs open from the guide ("Shooterbot 1", "Color Sorter 2" with the color sensor)
 - the way back: Robo-Center home → "« Robot Educator"
