@@ -39,3 +39,19 @@ python3 -I tools/fantom_arity.py <real fantom.dll>       # export arity -> work/
 # regenerate the stub: see the generator in this repo's history / fantom-stub/fantom_stub.c
 i686-w64-mingw32-gcc -O2 -shared -o fantom-stub/fantom.dll fantom-stub/fantom_stub.c -Wl,--kill-at
 ```
+
+## .rbt (NXT-G program) import – findings
+- `.rbt` files are LabVIEW 7.1 VIs. Their diagram heap (`BDHP`) is **not compressed** but is a raw
+  memory image of LV 7.1 heap objects (big-endian fields mixed with saved in-memory pointers,
+  no plain-text strings). Decoding needs the per-class object layouts from `MINDSTORMSNXT.exe`.
+- Test corpus: ~890 block VIs under `vi.lib/LEGO` carry the same heap format; NXT-G running in wine
+  can produce arbitrary `.rbt` test files (differential analysis).
+- The exe still contains VI Server diagram traversal (`panel/traverse.cpp`) and the LV 7.x scripting
+  unlock token `SuperSecretPrivateSpecialStuff`; `gcompiler.llb` itself walks .rbt diagrams to emit RXE.
+  → possible "oracle" exporter: let the original engine (in wine) dump .rbt diagrams to JSON.
+
+## Open Roberta (checked 2026-12-19)
+- `RobotNXT` plugin still in openroberta-lab `develop`, `nxt` in default `robot.whitelist`;
+  Blockly → NXC → `nbc` → `.rxe`, simulator available. Recent plugin commits are version bumps only.
+- openroberta-connector v1.7.0 (2024-04) does **not** list NXT → manual `.rxe` transfer needed.
+- Cannot open `.rbt`.
