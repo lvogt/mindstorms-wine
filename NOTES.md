@@ -64,3 +64,19 @@ i686-w64-mingw32-gcc -O2 -shared -o fantom-stub/fantom.dll fantom-stub/fantom_st
 - Behaviour copied from the original by disassembly; the decisive one for NXT-G:
   `isPaired()` must return true for `USB…` resources, otherwise the NXT window never finishes connecting.
 - Open: test with real USB/Bluetooth bricks, SAM-BA firmware update.
+
+## Retail NXT 2.0 (disc) and Robot Educator content – 2026-12-19
+- Retail disc: LEGO MINDSTORMS NXT Software v2.0 (2.0.108). Its NI `setup.exe` fails under wine
+  (silent mode exits with code 2; basic UI shows the real error when files are missing). The two MSIs
+  install fine directly: `msiexec /i products/lego_retail_neutral/nxt_lego_ms/mindstorms.msi /qn ADDLOCAL=ALL`
+  plus `products/lego_retail_german/lego_ger/mindstormsger.msi` (without `ADDLOCAL=ALL` nothing is copied).
+- fantom-shim works unchanged with 2.0: it uses the same 60 `nFANTOM100_*` functions as Edu 2.1;
+  connect, device info and program download verified against the mock brick.
+- Tutorial panes in both versions are the same Gecko web app in `engine/EditorVIs/Academy Content`
+  (`main.html` + `academy2.js` hard-code the section tabs; `activities/<section>/<model>/` are
+  self-contained pages with steps, images and `.rbt` programs; `strings_<lang>.xml` per language).
+  - Edu 2.1 "Robot Educator": sections common / complete / collecting (~400 MB).
+  - Retail 2.0 "Robo-Center": vehicles / machines / animals / humanoids (Shooterbot, Color Sorter,
+    Robogator, Alpha Rex; 132 MB, de/en/fr/nl). Its pages need helper functions that exist only in
+    the 2.0 `academy2.js` (`setHeaderText`, `getTranslationForNode`).
+  - Both versions ship the Color Sensor / Color Lamp blocks, so the 2.0 example programs should open in 2.1.
