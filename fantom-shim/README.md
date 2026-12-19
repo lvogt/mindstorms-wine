@@ -55,6 +55,9 @@ so disable it in the prefix:
 wine reg add 'HKCU\Software\Wine\DllOverrides' /v winebth.sys /t REG_SZ /d "" /f
 ```
 (or add `winebth.sys=d` to `WINEDLLOVERRIDES`). Takes effect after `wineserver -k`.
+Fixed upstream in wine 10.2 (MR 7302, "winebth.sys: Don't call dbus_pending_call_set_notify
+with a NULL pending call": wine 10.0 had the condition inverted, `if (!call)`), so wine 11.0
+stable and later are not affected; there is no 10.0.x release with the fix.
 
 ## Use with NXT-G
 ```sh
