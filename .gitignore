@@ -1,3 +1,5 @@
 /work/
 /*.zip
 __pycache__/
+/fantom-shim/build/
+/.claude/

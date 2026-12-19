@@ -1,0 +1,5 @@
+# LEGO MINDSTORMS NXT: give the logged-in user access (for nxtbridge / libusb)
+# normal mode
+SUBSYSTEM=="usb", ATTRS{idVendor}=="0694", ATTRS{idProduct}=="0002", MODE="0660", TAG+="uaccess"
+# SAM-BA boot loader (firmware update mode)
+SUBSYSTEM=="usb", ATTRS{idVendor}=="03eb", ATTRS{idProduct}=="6124", MODE="0660", TAG+="uaccess"

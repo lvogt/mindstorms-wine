@@ -55,3 +55,12 @@ i686-w64-mingw32-gcc -O2 -shared -o fantom-stub/fantom.dll fantom-stub/fantom_st
   Blockly → NXC → `nbc` → `.rxe`, simulator available. Recent plugin commits are version bumps only.
 - openroberta-connector v1.7.0 (2024-04) does **not** list NXT → manual `.rxe` transfer needed.
 - Cannot open `.rbt`.
+
+## fantom.dll replacement (fantom-shim/) – status 2026-12-19
+- Open re-implementation of all 62 `nFANTOM100_*` exports + native `nxtbridge` (libusb / rfcomm / mock).
+- Verified in NXT-G 2.1 under wine against the mock brick: NXT window (search, connect, name,
+  battery, free memory, firmware 1.31), program download (`.rxe` via linear write), memory tab
+  (list + delete). Details and usage: `fantom-shim/README.md`.
+- Behaviour copied from the original by disassembly; the decisive one for NXT-G:
+  `isPaired()` must return true for `USB…` resources, otherwise the NXT window never finishes connecting.
+- Open: test with real USB/Bluetooth bricks, SAM-BA firmware update.
