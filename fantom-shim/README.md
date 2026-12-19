@@ -31,6 +31,19 @@ make            # build/nxtbridge, build/fantom.dll, build/libnxtfantom.so, buil
 make check      # API test against a private mock bridge
 ```
 
+## Install NXT-G 2.1 under wine
+Tested with wine 10 (Ubuntu), 32-bit prefix:
+```sh
+export WINEPREFIX=$PWD/nxt-prefix WINEARCH=win32 WINEDLLOVERRIDES=winemenubuilder.exe=d
+wineboot -i
+# optional: replace the prefix's Desktop/Documents/... symlinks to $HOME with plain dirs
+cd NXT_Installer_2.1.0_Global_WIN && wine setup.exe /q /AcceptLicenses yes /r:n
+```
+The NI installer finishes the application (632 MB) and then crashes at the
+"LEGO MINDSTORMS NXT Driver" step with a D-Bus assertion (exit code 67, cf. wine bug 53779).
+That is harmless: the driver (fantom.sys + NI-VISA) is exactly what this project replaces, and
+nothing else is missing (wine's builtin msvcr71/msvcp71 cover the 3D plugin).
+
 ## Use with NXT-G
 ```sh
 sudo cp udev/70-lego-nxt.rules /etc/udev/rules.d/ && sudo udevadm control --reload   # USB access
