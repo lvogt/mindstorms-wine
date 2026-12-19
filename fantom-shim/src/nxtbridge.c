@@ -1,10 +1,14 @@
 /*
  * nxtbridge - gives the Fantom shim (fantom.dll in wine, or libnxtfantom natively) access to
- * LEGO NXT bricks on Linux: USB via libusb, Bluetooth via bound /dev/rfcommN ttys, or a mock NXT.
+ * LEGO NXT bricks on Linux: USB via libusb, Bluetooth via BlueZ (paired bricks, RFCOMM sockets)
+ * or bound /dev/rfcommN ttys, or a mock NXT.
  * Listens on 127.0.0.1 only. Wire protocol: see nxt_proto.h (BRIDGE_*).
  */
 #include "nxt_proto.h"
 #include "mock_nxt.h"
+#include "bluez.h"
+
+#include <dbus/dbus.h>
 
 #include <libusb.h>
 #include <pthread.h>
@@ -51,6 +55,8 @@ static libusb_context *usb;
 static int use_usb = 1;
 static const char *bt_paths[MAX_BT];
 static int n_bt;
+static int use_bluez = 1;
+#define BT_CONNECT_TMO 10000
 static mock_nxt *mock;
 static const char *mock_resource = "USB0::0x0694::0x0002::00165300C0DE::RAW";
 
@@ -262,6 +268,66 @@ static void bt_scan(char *out, size_t cap)
     }
 }
 
+/* Bluetooth: paired NXTs from BlueZ, resource "BTH::<name>::<address>::<rfcomm channel>" */
+static void bluez_list(char *out, size_t cap)
+{
+    bt_nxt nx[16];
+    int scanned = 0;
+    int n = bluez_paired_nxts(nx, 16, &scanned);
+    if (n < 0) { vlog("bluez: not available (no system bus or bluetoothd)"); return; }
+    vlog("bluez: %d Bluetooth devices known, %d paired NXT", scanned, n);
+    for (int i = 0; i < n; i++) {
+        for (char *c = nx[i].name; *c; c++) if (*c == ':') *c = '_';
+        char res[256];
+        snprintf(res, sizeof res, "BTH::%.63s::%.17s::1", nx[i].name, nx[i].addr);
+        if (strstr(out, res)) continue;          /* already listed via a tty */
+        strncat(out, res, cap - strlen(out) - 2);
+        strcat(out, "\n");
+    }
+}
+
+/* Open a BTH resource that no configured tty serves: RFCOMM socket to its address. */
+static device *bt_open_rfcomm(const char *resource, int32_t *st)
+{
+    char addr[18] = "";
+    int ch = 1;
+    const char *a = strstr(resource + 5, "::");             /* "BTH::<name>::<addr>::<ch>" */
+    if (a) {
+        a += 2;
+        const char *e = strstr(a, "::");
+        size_t len = e ? (size_t)(e - a) : strlen(a);
+        if (len < sizeof addr) { memcpy(addr, a, len); addr[len] = 0; }
+        if (e) ch = atoi(e + 2);
+    }
+    if (ch <= 0 || ch > 30) ch = 1;
+    device *d = NULL;
+    pthread_mutex_lock(&devs_lock);
+    for (int i = 0; i < MAX_DEVS; i++)
+        if (devs[i].used && devs[i].refs > 0 && strcmp(devs[i].resource, resource) == 0) d = &devs[i];
+    if (d) d->refs++;
+    pthread_mutex_unlock(&devs_lock);
+    if (d) { vlog("open(%s) -> shared", resource); return d; }
+
+    /* connecting can take seconds: don't hold devs_lock meanwhile */
+    int fd = rfcomm_connect(addr, ch, BT_CONNECT_TMO);
+    if (fd < 0) {
+        fprintf(stderr, "[nxtbridge] bluetooth connect to %s channel %d failed: %s\n", addr, ch, strerror(errno));
+        *st = VI_ERROR_RSRC_NFOUND;
+        return NULL;
+    }
+    pthread_mutex_lock(&devs_lock);
+    for (int i = 0; i < MAX_DEVS; i++)
+        if (devs[i].used && strcmp(devs[i].resource, resource) == 0) d = &devs[i];
+    if (!d) d = dev_slot(resource);
+    if (!d) close(fd);
+    else if (d->refs > 0) { close(fd); d->refs++; }     /* another client won the race */
+    else { d->type = D_BT; d->bt_path[0] = 0; d->fd = fd; d->refs = 1; }
+    pthread_mutex_unlock(&devs_lock);
+    if (!d) *st = VI_ERROR_ALLOC;
+    vlog("open(%s) -> %s", resource, d ? "ok (rfcomm)" : "no free slot");
+    return d;
+}
+
 static void do_list(int kind, int search_bt, char *out, size_t cap)
 {
     out[0] = 0;
@@ -286,7 +352,10 @@ static void do_list(int kind, int search_bt, char *out, size_t cap)
         }
         libusb_free_device_list(list, 1);
     }
-    if (kind == 0 && search_bt) bt_scan(out, cap);
+    if (kind == 0 && search_bt) {
+        bt_scan(out, cap);
+        if (use_bluez) bluez_list(out, cap);
+    }
     vlog("list(kind=%d, bt=%d) -> %s", kind, search_bt, *out ? out : "(none)\n");
 }
 
@@ -295,7 +364,7 @@ static int bt_known(const char *resource)
     int known = 0;
     pthread_mutex_lock(&devs_lock);
     for (int i = 0; i < MAX_DEVS; i++)
-        if (devs[i].used && devs[i].type == D_BT && strcmp(devs[i].resource, resource) == 0) known = 1;
+        if (devs[i].used && devs[i].type == D_BT && devs[i].bt_path[0] && strcmp(devs[i].resource, resource) == 0) known = 1;
     pthread_mutex_unlock(&devs_lock);
     return known;
 }
@@ -305,6 +374,7 @@ static device *do_open(const char *resource, int32_t *st)
     if (strncmp(resource, "BTH", 3) == 0 && !bt_known(resource)) {
         char tmp[BRIDGE_MAX_PAYLOAD] = "";
         bt_scan(tmp, sizeof tmp);   /* learn which tty belongs to this NXT */
+        if (!bt_known(resource)) return bt_open_rfcomm(resource, st);
     }
     pthread_mutex_lock(&devs_lock);
     device *d = NULL;
@@ -435,11 +505,12 @@ static void *client(void *arg)
 static void usage(void)
 {
     fprintf(stderr,
-        "usage: nxtbridge [-p PORT] [--mock] [--no-usb] [--bt /dev/rfcommN]... [-v|-vv]\n"
+        "usage: nxtbridge [-p PORT] [--mock] [--no-usb] [--no-bt] [--bt /dev/rfcommN]... [--idle-exit SECS] [-v|-vv]\n"
         "  -p PORT     TCP port on 127.0.0.1 (default %d, or $NXTBRIDGE_PORT)\n"
         "  --mock      add a simulated NXT (in-memory flash)\n"
         "  --no-usb    don't scan USB\n"
-        "  --bt TTY    NXT reachable via a bound rfcomm tty (repeatable)\n"
+        "  --no-bt     don't look for paired NXTs in BlueZ\n"
+        "  --bt TTY    NXT reachable via a bound rfcomm tty (repeatable; usually not needed)\n"
         "  --idle-exit SECS  exit after SECS without any connected client\n"
         "              (used when fantom.dll starts the bridge by itself)\n"
         "  -v / -vv    log requests / log packets\n", NXTBRIDGE_DEFAULT_PORT);
@@ -453,6 +524,7 @@ int main(int argc, char **argv)
         if (!strcmp(argv[i], "-p") && i + 1 < argc) port = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--mock")) mock = mock_new("MockNXT");
         else if (!strcmp(argv[i], "--no-usb")) use_usb = 0;
+        else if (!strcmp(argv[i], "--no-bt")) use_bluez = 0;
         else if (!strcmp(argv[i], "--bt") && i + 1 < argc && n_bt < MAX_BT) bt_paths[n_bt++] = argv[++i];
         else if (!strcmp(argv[i], "--idle-exit") && i + 1 < argc) idle_exit = atoi(argv[++i]);
         else if (!strcmp(argv[i], "-v")) verbose = 1;
@@ -461,6 +533,7 @@ int main(int argc, char **argv)
     }
     if (use_usb && libusb_init(&usb)) { fprintf(stderr, "libusb_init failed, USB disabled\n"); use_usb = 0; }
     signal(SIGPIPE, SIG_IGN);
+    dbus_threads_init_default();
 
     int ls = socket(AF_INET, SOCK_STREAM, 0);
     int one = 1;
@@ -471,8 +544,8 @@ int main(int argc, char **argv)
         perror("nxtbridge: bind/listen");
         return 1;
     }
-    fprintf(stderr, "%s listening on 127.0.0.1:%d (usb:%s, bt ttys:%d, mock:%s)\n", VERSION, port,
-            use_usb ? "on" : "off", n_bt, mock ? "on" : "off");
+    fprintf(stderr, "%s listening on 127.0.0.1:%d (usb:%s, bluez:%s, bt ttys:%d, mock:%s)\n", VERSION, port,
+            use_usb ? "on" : "off", use_bluez ? "on" : "off", n_bt, mock ? "on" : "off");
     last_activity = time(NULL);
     for (;;) {
         if (idle_exit > 0) {

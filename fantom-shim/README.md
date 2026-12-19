@@ -18,14 +18,14 @@ The same API layer also builds as a native `libnxtfantom.so` (for tests and a fu
 | Program download (`.rxe`), memory tab (list/delete files) | done, tested with NXT-G against the mock |
 | Modules / IOMap, data/append files, polling buffers | implemented, tested natively (`make check`) |
 | USB (libusb, `0694:0002`) | implemented, **not yet tested with a real brick** |
-| Bluetooth (bound `/dev/rfcommN`) | implemented, **not yet tested with a real brick** |
+| Bluetooth (paired bricks via BlueZ, RFCOMM sockets) | BlueZ listing and NXT-G search tested; **connection not yet tested with a real brick** |
 | Firmware update (SAM-BA) | not yet – returns `kStatusFeatureNotImplemented` |
 
 Behaviour that NXT-G relies on was copied from fantom.dll 1.2 by disassembly (status codes,
 "error in → call is skipped", direct-command framing, `isPaired("USB…") == true`, iterator end codes).
 
 ## Build
-Needs `gcc`, `libusb-1.0-0-dev`, `pkg-config`, `mingw-w64` (i686).
+Needs `gcc`, `libusb-1.0-0-dev`, `libdbus-1-dev`, `pkg-config`, `mingw-w64` (i686).
 ```sh
 make            # build/nxtbridge, build/fantom.dll, build/libnxtfantom.so, build/test_fantom
 make check      # API test against a private mock bridge
@@ -53,24 +53,40 @@ wine "C:/Program Files/LEGO Software/LEGO MINDSTORMS Edu NXT/MINDSTORMSNXT.exe"
 `fantom.dll` starts `nxtbridge` by itself (from its own directory) when nothing listens on
 127.0.0.1:47910, and the bridge exits 120 s after its last client is gone. A bridge you start
 by hand is used as is.
-- `FANTOM_SHIM_BRIDGE=/path/to/nxtbridge` uses another binary, `FANTOM_SHIM_BRIDGE=off` disables autostart.
-- `FANTOM_SHIM_BRIDGE_ARGS="--mock -v"` passes options to the auto-started bridge; its log goes to
-  wine's stderr.
-- Bluetooth: pair the brick with BlueZ, `sudo rfcomm bind 0 <NXT-MAC> 1`, then
-  `FANTOM_SHIM_BRIDGE_ARGS="--bt /dev/rfcomm0"` (or run `build/nxtbridge --bt /dev/rfcomm0` yourself).
-- No brick at hand: `--mock` adds a simulated NXT ("MockNXT", firmware 1.31, 128 KB in-memory flash).
-- Debugging: `-vv` logs every packet; `FANTOM_SHIM_LOG=stderr` (or a Windows path such as
-  `Z:\tmp\fantom.log`) traces every API call inside wine. `NXTBRIDGE_PORT` changes the port on both sides.
+
+### Settings: `fantom-shim.conf`
+`install.sh` puts a commented `fantom-shim.conf` next to `fantom.dll` (an existing one is kept).
+Environment variables override it; `FANTOM_SHIM_CONF` points to another file.
+
+| key | environment | meaning |
+|---|---|---|
+| `bridge` | `FANTOM_SHIM_BRIDGE` | nxtbridge binary (Windows or Unix path), or `off` for no autostart |
+| `bridge_args` | `FANTOM_SHIM_BRIDGE_ARGS` | extra options for the auto-started bridge, e.g. `--mock -v` |
+| `port` | `NXTBRIDGE_PORT` | bridge port on 127.0.0.1 (default 47910) |
+| `log` | `FANTOM_SHIM_LOG` | trace every API call: `stderr` or a file (`Z:\tmp\fantom.log`) |
+
+### Bluetooth
+Pair the brick once with BlueZ (e.g. `bluetoothctl`: `scan on`, `pair 00:16:53:…`, confirm the
+PIN on the brick, default 1234). NXT-G's "Search" then lists every paired NXT (found by LEGO's
+address prefix 00:16:53 or the "toy/robot" device class) and connects over an RFCOMM socket;
+no `rfcomm bind` needed. `--no-bt` turns this off; `--bt /dev/rfcommN` still works for bound ttys.
+
+### Other options
+- No brick at hand: `bridge_args = --mock` adds a simulated NXT ("MockNXT", firmware 1.31,
+  128 KB in-memory flash).
+- Debugging: `-vv` logs every packet (to wine's stderr when auto-started).
 
 ## Portability of nxtbridge
 One x86_64 build runs on any distribution with glibc >= 2.34 (Ubuntu 22.04+, Debian 12+,
-Fedora 35+, RHEL 9+, Arch); it needs `libusb-1.0.so.0` and `libudev.so.1`, which every desktop
+Fedora 35+, RHEL 9+, Arch); it needs `libusb-1.0.so.0`, `libudev.so.1` and `libdbus-1.so.3`, which every desktop
 distribution ships. `fantom.dll` is a plain Win32 DLL and does not depend on the distribution.
 
 ## Layout
 - `src/fantom.c` – Fantom C API (shared by the DLL and the native library)
 - `src/bridge_client.c` – transport to nxtbridge (Winsock / POSIX)
 - `src/nxtbridge.c` – native daemon: USB, Bluetooth, mock; 127.0.0.1 only
+- `src/bluez.c` – paired-NXT discovery via BlueZ (D-Bus), RFCOMM sockets
+- `src/settings.c` – environment / `fantom-shim.conf` settings
 - `src/mock_nxt.c` – simulated brick
 - `src/nxt_proto.h` – NXT opcodes, Fantom status codes, bridge protocol
 - `test/test_fantom.c` – end-to-end API test

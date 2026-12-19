@@ -13,6 +13,7 @@
  */
 #include "nxt_proto.h"
 #include "link.h"
+#include "settings.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -55,7 +56,7 @@ static FILE *log_fp;
 static void flog(const char *fmt, ...)
 {
     if (log_level < 0) {
-        const char *e = getenv("FANTOM_SHIM_LOG");
+        const char *e = shim_setting("log");
         log_level = (e && *e) ? 1 : 0;
         if (log_level) {
             log_fp = (strcmp(e, "1") == 0 || strcmp(e, "stderr") == 0) ? stderr : fopen(e, "a");

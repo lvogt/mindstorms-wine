@@ -1,6 +1,7 @@
 /* nxt_link implementation that talks to nxtbridge over TCP 127.0.0.1 (Winsock or POSIX). */
 #include "link.h"
 #include "nxt_proto.h"
+#include "settings.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -37,7 +38,7 @@ struct nxt_link { sock_t s; };
 
 static int bridge_port(void)
 {
-    const char *p = getenv("NXTBRIDGE_PORT");
+    const char *p = shim_setting("port");
     int v = p ? atoi(p) : 0;
     return v > 0 && v < 65536 ? v : NXTBRIDGE_DEFAULT_PORT;
 }
@@ -61,16 +62,17 @@ static sock_t try_connect(void)
 #ifdef _WIN32
 /* Autostart (wine): when nobody listens on the bridge port, launch the native nxtbridge.
  * Wine executes Linux ELF binaries passed to CreateProcess directly.
- *   FANTOM_SHIM_BRIDGE       path of nxtbridge (Windows or Unix path), or "off";
- *                            default: "nxtbridge" next to fantom.dll (install.sh puts it there)
- *   FANTOM_SHIM_BRIDGE_ARGS  extra arguments, e.g. "--mock -v"
+ *   setting "bridge"       path of nxtbridge (Windows or Unix path), or "off";
+ *                          default: "nxtbridge" next to fantom.dll (install.sh puts it there)
+ *   setting "bridge_args"  extra arguments, e.g. "--mock -v"
+ * (settings come from the environment or fantom-shim.conf, see settings.h)
  * The bridge is started with --idle-exit, so it quits after NXT-G is gone. */
 #define AUTOSTART_IDLE_EXIT 120
 #define AUTOSTART_WAIT_MS   3000
 
 static int bridge_path(wchar_t *out, size_t cap)
 {
-    const char *env = getenv("FANTOM_SHIM_BRIDGE");
+    const char *env = shim_setting("bridge");
     if (env && *env) {
         if (!_stricmp(env, "off") || !strcmp(env, "0")) return -1;
         if (env[0] == '/') {   /* Unix path -> DOS path via wine's kernel32 helper */
@@ -84,14 +86,8 @@ static int bridge_path(wchar_t *out, size_t cap)
         }
         return MultiByteToWideChar(CP_ACP, 0, env, -1, out, (int)cap) ? 0 : -1;
     }
-    HMODULE self = NULL;
-    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                            (LPCWSTR)(void *)bridge_path, &self)) return -1;
-    DWORD n = GetModuleFileNameW(self, out, (DWORD)cap);
-    if (!n || n >= cap) return -1;
-    wchar_t *slash = wcsrchr(out, L'\\');
-    if (!slash || (size_t)(slash - out) + 11 >= cap) return -1;
-    wcscpy(slash + 1, L"nxtbridge");
+    if (shim_dll_dir(out, cap) || wcslen(out) + 10 > cap) return -1;
+    wcscat(out, L"nxtbridge");
     return GetFileAttributesW(out) == INVALID_FILE_ATTRIBUTES ? -1 : 0;
 }
 
@@ -99,7 +95,7 @@ static int start_bridge(void)
 {
     wchar_t path[MAX_PATH], cmd[MAX_PATH + 512];
     if (bridge_path(path, MAX_PATH)) return -1;
-    const char *extra = getenv("FANTOM_SHIM_BRIDGE_ARGS");
+    const char *extra = shim_setting("bridge_args");
     _snwprintf(cmd, sizeof cmd / sizeof *cmd, L"\"%ls\" -p %d --idle-exit %d %hs",
                path, bridge_port(), AUTOSTART_IDLE_EXIT, extra ? extra : "");
     cmd[sizeof cmd / sizeof *cmd - 1] = 0;
@@ -189,7 +185,7 @@ int32_t link_list(int kind, int search_bt, char *out, size_t cap)
     if (s == BAD_SOCK) {
         static int warned;
         if (!warned++) fprintf(stderr, "[fantom] nxtbridge not reachable on 127.0.0.1:%d and could not be started"
-                                   " - run nxtbridge or set FANTOM_SHIM_BRIDGE\n", bridge_port());
+                                   " - run nxtbridge, or check \"bridge\" in fantom-shim.conf\n", bridge_port());
         if (cap) out[0] = 0;
         return kStatusSystemLibraryNotFound;
     }
