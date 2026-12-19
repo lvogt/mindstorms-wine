@@ -1,0 +1,41 @@
+# LEGO MINDSTORMS NXT-G 2.1 (Education) – Linux port analysis
+
+## What the software is
+- **`MINDSTORMSNXT.exe`** (9 MB, PE32, 2011): a LEGO-branded build of the **LabVIEW 7.1 core**
+  (`//labview/branches/Mercury/Merlot`, ~900 NI source files: editor, diagram, panel, manager,
+  compiler, OLE, VI server, plus a Gecko-embedding module). It exports 1606 LabVIEW manager functions.
+- **`engine/`**: ~2,500 LabVIEW 7.1 VIs (standalone + inside 18 LLBs). They are the NXT-G application.
+- **Gecko 1.7-era** embedded browser (xpcom, gklayout, …) and **Flash** (`plugins/NPSWF32.dll`, 155 `.swf`,
+  137 MB) for Robot Educator. `lvrt.dll` + OSG/mesa for the 3D model viewer.
+- **Brick communication**: VIs → `fantom.dll` (flat C API, 62 `nFANTOM100_*` cdecl functions) →
+  NI-VISA (`visa32.dll`, `NiViUsb`, `NiViAsrl`) → `fantom.sys` kernel driver.
+
+## VI inventory (tools/inventory.py, after tools/llb_extract.py)
+| part | VIs | with block diagram | note |
+|---|---|---|---|
+| `EditorVIs/Editor.llb` (editor) | 767 .vi | 16 | diagrams stripped, x86 only (6.7 MB) |
+| `gcompiler.llb` (NXT-G → RXE compiler) | 586 .vi | 5 | diagrams stripped, x86 only (3.4 MB) |
+| loose EditorVIs / TargettingVIs / DynamicPalettes | 114 | 5 | mostly stripped |
+| `vi.lib/LEGO/**` + `LEGO.llb` (blocks, block support) | ~890 | all | password-protected (LV7.1 BDPW) |
+| NI vi.lib (Utility, picture, analysis, …) | ~450 | all | stock NI libraries, password-protected |
+
+Compressed LLB entries (`CPRF`) are **zero-byte elision**: `u32be size`, `size` bits mask (LSB first,
+1 = literal byte follows, 0 = 0x00), then literals (decoder at `0x504f30` in the exe).
+
+## Wine status (wine 10.0, win32 prefix in `work/prefix`)
+- `source work/env.sh` (sets `WINEDLLOVERRIDES=winemenubuilder.exe=d`; the prefix's Desktop/Documents/…
+  symlinks into `$HOME` were replaced by plain dirs).
+- `setup.exe /q /AcceptLicenses yes /r:n` installs the app, then crashes (D-Bus assertion) at the
+  NXT driver (fantom/VISA) step – the same failure as wine bug 53779.
+- With the real `fantom.dll`: "DLL initialisation failed" (NI-VISA not configured).
+- With **`fantom-stub/fantom.dll`** (all calls report "no NXT") in `system32`: **NXT-G starts and the full UI
+  works** (start page, Robot Educator via Gecko/Flash, palettes).
+
+## Reproduce
+```sh
+python3 -I tools/llb_extract.py <file.llb> <outdir>      # unpack an LLB
+python3 -I tools/inventory.py <dir>                      # diagram/password/x86 stats
+python3 -I tools/fantom_arity.py <real fantom.dll>       # export arity -> work/fantom_arity.txt
+# regenerate the stub: see the generator in this repo's history / fantom-stub/fantom_stub.c
+i686-w64-mingw32-gcc -O2 -shared -o fantom-stub/fantom.dll fantom-stub/fantom_stub.c -Wl,--kill-at
+```
