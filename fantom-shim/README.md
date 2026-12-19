@@ -44,6 +44,18 @@ The NI installer finishes the application (632 MB) and then crashes at the
 That is harmless: the driver (fantom.sys + NI-VISA) is exactly what this project replaces, and
 nothing else is missing (wine's builtin msvcr71/msvcp71 cover the 3D plugin).
 
+### winedevice.exe at 100 % CPU (wine 10)
+Wine 10's Bluetooth driver `winebth.sys` sometimes ends in a busy loop: when the host adapter's
+"Discovering" state changes, it trips a libdbus assertion
+(`dbus_pending_call_set_notify() ... "pending != NULL" failed`) and its event thread spins,
+keeping one core busy as long as the prefix runs (seen in about every second start here).
+NXT-G does not need it – fantom-shim's Bluetooth goes through nxtbridge and BlueZ directly –
+so disable it in the prefix:
+```sh
+wine reg add 'HKCU\Software\Wine\DllOverrides' /v winebth.sys /t REG_SZ /d "" /f
+```
+(or add `winebth.sys=d` to `WINEDLLOVERRIDES`). Takes effect after `wineserver -k`.
+
 ## Use with NXT-G
 ```sh
 sudo cp udev/70-lego-nxt.rules /etc/udev/rules.d/ && sudo udevadm control --reload   # USB access
