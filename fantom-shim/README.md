@@ -76,6 +76,18 @@ no `rfcomm bind` needed. `--no-bt` turns this off; `--bt /dev/rfcommN` still wor
   128 KB in-memory flash).
 - Debugging: `-vv` logs every packet (to wine's stderr when auto-started).
 
+### Sandboxed prefixes (Bottles, other Flatpak/Snap wine)
+An auto-started bridge runs *inside* the sandbox, as a child of wine. There it uses the
+sandbox runtime's libraries and only the sandbox's permissions: USB needs device access
+(Bottles has `--device=all`), and Bluetooth is blocked unless the sandbox may talk to BlueZ
+and open Bluetooth sockets (for Bottles:
+`flatpak override --user --allow=bluetooth --system-talk-name=org.bluez com.usebottles.bottles`).
+
+Better: start `nxtbridge` on the host, outside the sandbox, before NXT-G; it then uses your
+system's libusb, udev and BlueZ directly. The sandbox only needs network access to reach it on
+127.0.0.1 (Bottles shares the host network). The DLL uses a running bridge as is; set
+`bridge = off` in `fantom-shim.conf` so it never tries to start one inside the sandbox.
+
 ## Portability of nxtbridge
 One x86_64 build runs on any distribution with glibc >= 2.34 (Ubuntu 22.04+, Debian 12+,
 Fedora 35+, RHEL 9+, Arch); it needs `libusb-1.0.so.0`, `libudev.so.1` and `libdbus-1.so.3`, which every desktop
