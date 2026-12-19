@@ -42,7 +42,7 @@ static int bridge_port(void)
     return v > 0 && v < 65536 ? v : NXTBRIDGE_DEFAULT_PORT;
 }
 
-static sock_t bridge_connect(void)
+static sock_t try_connect(void)
 {
     net_init();
     sock_t s = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
@@ -57,6 +57,92 @@ static sock_t bridge_connect(void)
     setsockopt(s, IPPROTO_TCP, TCP_NODELAY, (const char *)&one, sizeof one);
     return s;
 }
+
+#ifdef _WIN32
+/* Autostart (wine): when nobody listens on the bridge port, launch the native nxtbridge.
+ * Wine executes Linux ELF binaries passed to CreateProcess directly.
+ *   FANTOM_SHIM_BRIDGE       path of nxtbridge (Windows or Unix path), or "off";
+ *                            default: "nxtbridge" next to fantom.dll (install.sh puts it there)
+ *   FANTOM_SHIM_BRIDGE_ARGS  extra arguments, e.g. "--mock -v"
+ * The bridge is started with --idle-exit, so it quits after NXT-G is gone. */
+#define AUTOSTART_IDLE_EXIT 120
+#define AUTOSTART_WAIT_MS   3000
+
+static int bridge_path(wchar_t *out, size_t cap)
+{
+    const char *env = getenv("FANTOM_SHIM_BRIDGE");
+    if (env && *env) {
+        if (!_stricmp(env, "off") || !strcmp(env, "0")) return -1;
+        if (env[0] == '/') {   /* Unix path -> DOS path via wine's kernel32 helper */
+            typedef WCHAR *(CDECL *dosname_fn)(const char *);
+            dosname_fn f = (dosname_fn)(void *)GetProcAddress(GetModuleHandleA("kernel32.dll"), "wine_get_dos_file_name");
+            WCHAR *w = f ? f(env) : NULL;
+            if (!w) return -1;
+            lstrcpynW(out, w, (int)cap);
+            HeapFree(GetProcessHeap(), 0, w);
+            return 0;
+        }
+        return MultiByteToWideChar(CP_ACP, 0, env, -1, out, (int)cap) ? 0 : -1;
+    }
+    HMODULE self = NULL;
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                            (LPCWSTR)(void *)bridge_path, &self)) return -1;
+    DWORD n = GetModuleFileNameW(self, out, (DWORD)cap);
+    if (!n || n >= cap) return -1;
+    wchar_t *slash = wcsrchr(out, L'\\');
+    if (!slash || (size_t)(slash - out) + 11 >= cap) return -1;
+    wcscpy(slash + 1, L"nxtbridge");
+    return GetFileAttributesW(out) == INVALID_FILE_ATTRIBUTES ? -1 : 0;
+}
+
+static int start_bridge(void)
+{
+    wchar_t path[MAX_PATH], cmd[MAX_PATH + 512];
+    if (bridge_path(path, MAX_PATH)) return -1;
+    const char *extra = getenv("FANTOM_SHIM_BRIDGE_ARGS");
+    _snwprintf(cmd, sizeof cmd / sizeof *cmd, L"\"%ls\" -p %d --idle-exit %d %hs",
+               path, bridge_port(), AUTOSTART_IDLE_EXIT, extra ? extra : "");
+    cmd[sizeof cmd / sizeof *cmd - 1] = 0;
+    STARTUPINFOW si;
+    PROCESS_INFORMATION pi;
+    memset(&si, 0, sizeof si);
+    si.cb = sizeof si;
+    if (!CreateProcessW(NULL, cmd, NULL, NULL, FALSE, DETACHED_PROCESS, NULL, NULL, &si, &pi)) {
+        fprintf(stderr, "[fantom] could not start %ls (error %lu)\n", path, GetLastError());
+        return -1;
+    }
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+    fprintf(stderr, "[fantom] started %ls\n", cmd);
+    return 0;
+}
+
+static SRWLOCK autostart_lock = SRWLOCK_INIT;
+
+static sock_t bridge_connect(void)
+{
+    sock_t s = try_connect();
+    if (s != BAD_SOCK) return s;
+    /* one thread starts the bridge, the others wait for it and retry */
+    AcquireSRWLockExclusive(&autostart_lock);
+    static DWORD last_try;
+    s = try_connect();
+    if (s == BAD_SOCK && (!last_try || GetTickCount() - last_try > AUTOSTART_WAIT_MS)) {
+        last_try = GetTickCount();
+        if (last_try == 0) last_try = 1;
+        if (start_bridge() == 0)
+            for (DWORD t0 = GetTickCount(); s == BAD_SOCK && GetTickCount() - t0 < AUTOSTART_WAIT_MS; ) {
+                Sleep(50);
+                s = try_connect();
+            }
+    }
+    ReleaseSRWLockExclusive(&autostart_lock);
+    return s;
+}
+#else
+/* native library: no autostart (tests and native tools run their own bridge) */
+static sock_t bridge_connect(void) { return try_connect(); }
+#endif
 
 static int send_all(sock_t s, const uint8_t *p, size_t n)
 {
@@ -102,7 +188,8 @@ int32_t link_list(int kind, int search_bt, char *out, size_t cap)
     sock_t s = bridge_connect();
     if (s == BAD_SOCK) {
         static int warned;
-        if (!warned++) fprintf(stderr, "[fantom] nxtbridge not reachable on 127.0.0.1:%d - start nxtbridge\n", bridge_port());
+        if (!warned++) fprintf(stderr, "[fantom] nxtbridge not reachable on 127.0.0.1:%d and could not be started"
+                                   " - run nxtbridge or set FANTOM_SHIM_BRIDGE\n", bridge_port());
         if (cap) out[0] = 0;
         return kStatusSystemLibraryNotFound;
     }

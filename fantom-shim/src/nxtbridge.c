@@ -17,6 +17,7 @@
 #include <poll.h>
 #include <signal.h>
 #include <termios.h>
+#include <time.h>
 #include <unistd.h>
 #include <sys/socket.h>
 #include <netinet/in.h>
@@ -34,6 +35,18 @@
 #define VERSION "nxtbridge 0.1"
 
 static int verbose;
+/* --idle-exit: connected clients and time of the last connect/disconnect */
+static int n_clients;
+static time_t last_activity;
+static pthread_mutex_t clients_mu = PTHREAD_MUTEX_INITIALIZER;
+
+static void client_count(int delta)
+{
+    pthread_mutex_lock(&clients_mu);
+    n_clients += delta;
+    last_activity = time(NULL);
+    pthread_mutex_unlock(&clients_mu);
+}
 static libusb_context *usb;
 static int use_usb = 1;
 static const char *bt_paths[MAX_BT];
@@ -415,6 +428,7 @@ static void *client(void *arg)
     }
     if (d) do_close(d);
     close(s);
+    client_count(-1);
     return NULL;
 }
 
@@ -426,17 +440,21 @@ static void usage(void)
         "  --mock      add a simulated NXT (in-memory flash)\n"
         "  --no-usb    don't scan USB\n"
         "  --bt TTY    NXT reachable via a bound rfcomm tty (repeatable)\n"
+        "  --idle-exit SECS  exit after SECS without any connected client\n"
+        "              (used when fantom.dll starts the bridge by itself)\n"
         "  -v / -vv    log requests / log packets\n", NXTBRIDGE_DEFAULT_PORT);
 }
 
 int main(int argc, char **argv)
 {
+    int idle_exit = 0;
     int port = getenv("NXTBRIDGE_PORT") ? atoi(getenv("NXTBRIDGE_PORT")) : NXTBRIDGE_DEFAULT_PORT;
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "-p") && i + 1 < argc) port = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--mock")) mock = mock_new("MockNXT");
         else if (!strcmp(argv[i], "--no-usb")) use_usb = 0;
         else if (!strcmp(argv[i], "--bt") && i + 1 < argc && n_bt < MAX_BT) bt_paths[n_bt++] = argv[++i];
+        else if (!strcmp(argv[i], "--idle-exit") && i + 1 < argc) idle_exit = atoi(argv[++i]);
         else if (!strcmp(argv[i], "-v")) verbose = 1;
         else if (!strcmp(argv[i], "-vv")) verbose = 2;
         else { usage(); return 2; }
@@ -455,13 +473,27 @@ int main(int argc, char **argv)
     }
     fprintf(stderr, "%s listening on 127.0.0.1:%d (usb:%s, bt ttys:%d, mock:%s)\n", VERSION, port,
             use_usb ? "on" : "off", n_bt, mock ? "on" : "off");
+    last_activity = time(NULL);
     for (;;) {
+        if (idle_exit > 0) {
+            struct pollfd pf = { .fd = ls, .events = POLLIN };
+            int r = poll(&pf, 1, 1000);
+            if (r == 0) {
+                pthread_mutex_lock(&clients_mu);
+                int idle = n_clients == 0 && time(NULL) - last_activity >= idle_exit;
+                pthread_mutex_unlock(&clients_mu);
+                if (idle) { fprintf(stderr, "nxtbridge: idle for %ds, exiting\n", idle_exit); break; }
+                continue;
+            }
+            if (r < 0) { if (errno == EINTR) continue; perror("poll"); break; }
+        }
         int c = accept(ls, NULL, NULL);
         if (c < 0) { if (errno == EINTR) continue; perror("accept"); break; }
         setsockopt(c, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);
         pthread_t t;
+        client_count(+1);
         if (pthread_create(&t, NULL, client, (void *)(intptr_t)c) == 0) pthread_detach(t);
-        else close(c);
+        else { close(c); client_count(-1); }
     }
     return 0;
 }

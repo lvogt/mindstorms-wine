@@ -20,3 +20,11 @@ fi
 rm -f "$target"
 cp "$dll" "$target"
 echo "installed $target"
+
+# fantom.dll starts "nxtbridge" from its own directory when no bridge is running
+bridge="$here/build/nxtbridge"
+if [ -x "$bridge" ]; then
+    rm -f "$dir/nxtbridge"
+    cp "$bridge" "$dir/nxtbridge"
+    echo "installed $dir/nxtbridge (started automatically by fantom.dll)"
+fi

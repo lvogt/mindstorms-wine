@@ -47,16 +47,25 @@ nothing else is missing (wine's builtin msvcr71/msvcp71 cover the 3D plugin).
 ## Use with NXT-G
 ```sh
 sudo cp udev/70-lego-nxt.rules /etc/udev/rules.d/ && sudo udevadm control --reload   # USB access
-./install.sh /path/to/wineprefix        # puts build/fantom.dll into the prefix's system32
-build/nxtbridge -v &                    # keep running while NXT-G is open
+./install.sh /path/to/wineprefix        # copies fantom.dll + nxtbridge into the prefix's system32
 wine "C:/Program Files/LEGO Software/LEGO MINDSTORMS Edu NXT/MINDSTORMSNXT.exe"
 ```
+`fantom.dll` starts `nxtbridge` by itself (from its own directory) when nothing listens on
+127.0.0.1:47910, and the bridge exits 120 s after its last client is gone. A bridge you start
+by hand is used as is.
+- `FANTOM_SHIM_BRIDGE=/path/to/nxtbridge` uses another binary, `FANTOM_SHIM_BRIDGE=off` disables autostart.
+- `FANTOM_SHIM_BRIDGE_ARGS="--mock -v"` passes options to the auto-started bridge; its log goes to
+  wine's stderr.
 - Bluetooth: pair the brick with BlueZ, `sudo rfcomm bind 0 <NXT-MAC> 1`, then
-  `build/nxtbridge --bt /dev/rfcomm0` (repeatable).
-- No brick at hand: `build/nxtbridge --mock` adds a simulated NXT ("MockNXT", firmware 1.31,
-  128 KB in-memory flash).
+  `FANTOM_SHIM_BRIDGE_ARGS="--bt /dev/rfcomm0"` (or run `build/nxtbridge --bt /dev/rfcomm0` yourself).
+- No brick at hand: `--mock` adds a simulated NXT ("MockNXT", firmware 1.31, 128 KB in-memory flash).
 - Debugging: `-vv` logs every packet; `FANTOM_SHIM_LOG=stderr` (or a Windows path such as
   `Z:\tmp\fantom.log`) traces every API call inside wine. `NXTBRIDGE_PORT` changes the port on both sides.
+
+## Portability of nxtbridge
+One x86_64 build runs on any distribution with glibc >= 2.34 (Ubuntu 22.04+, Debian 12+,
+Fedora 35+, RHEL 9+, Arch); it needs `libusb-1.0.so.0` and `libudev.so.1`, which every desktop
+distribution ships. `fantom.dll` is a plain Win32 DLL and does not depend on the distribution.
 
 ## Layout
 - `src/fantom.c` – Fantom C API (shared by the DLL and the native library)

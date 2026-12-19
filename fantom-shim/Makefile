@@ -1,6 +1,7 @@
 CC       ?= gcc
 MINGW    ?= i686-w64-mingw32-gcc
-CFLAGS   ?= -O2 -g -Wall -Wextra -Wno-unused-parameter -Wno-stringop-truncation
+CFLAGS   ?= -std=gnu17 -O2 -g -Wall -Wextra -Wno-unused-parameter -Wno-stringop-truncation
+# gnu17: GCC 15 defaults to C23, whose strtol/sscanf need glibc 2.38; gnu17 keeps nxtbridge at glibc >= 2.34
 B        := build
 
 all: $(B)/nxtbridge $(B)/libnxtfantom.so $(B)/fantom.dll $(B)/test_fantom
