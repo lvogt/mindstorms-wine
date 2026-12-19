@@ -120,7 +120,8 @@ def files(msi):
     for f in msi.table('File'):
         comp = comps.get(f['Component_'])
         if comp:
-            yield f['File'], dir_path(comp['Directory_']) + '/' + long_name(f['FileName']), f['Sequence']
+            d = dir_path(comp['Directory_'])
+            yield f['File'], (d + '/' if d else '') + long_name(f['FileName']), f['Sequence']
 
 
 def main(argv):
@@ -156,10 +157,16 @@ def main(argv):
                           file=sys.stderr)
             n = 0
             for key, path in keys.items():
+                if not key or '/' in key or '\\' in key or key in ('.', '..'):
+                    continue                                     # cabinet member names are plain
                 s = os.path.join(work, key)
-                if not os.path.exists(s):
+                if not os.path.isfile(s):
                     continue
-                d = os.path.join(outdir, path)
+                parts = [x for x in path.replace('\\', '/').split('/') if x not in ('', '.')]
+                if '..' in parts:                                # never write outside OUTDIR
+                    print('skipped unsafe path: ' + path, file=sys.stderr)
+                    continue
+                d = os.path.join(outdir, *parts)
                 os.makedirs(os.path.dirname(d), exist_ok=True)
                 shutil.move(s, d)
                 n += 1

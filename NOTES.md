@@ -92,3 +92,19 @@ resources in the main assembly; `assets.map.json` maps them back to paths.
 - The unit plans (lessons) are downloaded at runtime from legocdn.com / education.lego.com.
 - Not usable in the NXT-G Robot Educator: Gecko 1.7 cannot play WebM or run the Scratch app,
   the programs are EV3 Scratch blocks, and the models need EV3 parts.
+
+## EV3 Lab Education 1.4.5 (LME-EV3_Full-setup_1.4.5_de-DE_WIN32.exe) – 2026-12-19
+7z SFX with the NI installer layout known from NXT-G (setup.exe + Products/*/…msi), 657 MiB.
+- Program: `MindstormsEV3.exe`, built on NI "X3" (the .NET/WPF framework that became LabVIEW NXG;
+  blocks are `.vix`, the lobby uses Silverlight). Prerequisites: .NET 4.0, Silverlight, VC2008.
+  Not LabVIEW 7.1 and not Gecko/Flash like NXT-G.
+- NXT support: ships the NXT driver (fantom.dll 1.3.0f1, 76 exports = the 62 C functions + the
+  C++ class interface + sdk_init/close) and NXT block variants. EV3 Lab's
+  `NationalInstruments.X3.BrickServerService.Core.dll` references 38 `nFANTOM100_*` C functions,
+  all exported by fantom-shim, so fantom-shim should serve EV3 Lab's NXT mode (statically checked only).
+- Lessons ("Robot Educator" for EV3, design engineering/science packs): `Resources/ContentPacks/
+  Education/<lang>/LEGO/packN/pack.xml` + `projects/*.ev3` (zip: `Activity.x3a` = NI GuidedHelp
+  slide XML with rich text and media refs, `.ev3p` programs) + jpg/png/mp4/wmv in a 446 MB cab.
+  Rendered by EV3 Lab's own engine; no HTML. The models are EV3 core-set models.
+- Wine: known trouble per WineHQ bugs 39962/53779 (EV3 USB detection, NXT driver step fails in
+  the installer, the latter harmless with fantom-shim); not tried here.
