@@ -13,7 +13,7 @@ The same API layer also builds as a native `libnxtfantom.so` (for tests and a fu
 ## Status
 | Feature | State |
 |---|---|
-| Brick discovery, connect, firmware/device info, rename | done, tested with NXT-G against the mock |
+| Brick discovery, connect, firmware/device info, rename | done, tested with NXT-G against the mock; rename also with a real NXT 2.0 over USB |
 | Direct commands (battery, tones, run/stop program, …) | done, tested with NXT-G against the mock |
 | Program download (`.rxe`), memory tab (list/delete files) | done, tested with NXT-G against the mock; with a real NXT 2.0: program download + run (Robogator 4), memory tab list, upload, delete, download (byte-identical round trip) |
 | Modules / IOMap, data/append files, polling buffers | tested natively (`make check`); NXT-G data logging (ultrasonic sensor, 10 s) and the live value in a sensor block's feedback box with a real NXT 2.0 over Bluetooth |
