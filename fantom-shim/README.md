@@ -17,7 +17,7 @@ The same API layer also builds as a native `libnxtfantom.so` (for tests and a fu
 | Direct commands (battery, tones, run/stop program, …) | done, tested with NXT-G against the mock |
 | Program download (`.rxe`), memory tab (list/delete files) | done, tested with NXT-G against the mock |
 | Modules / IOMap, data/append files, polling buffers | implemented, tested natively (`make check`) |
-| USB (libusb, `0694:0002`) | implemented, **not yet tested with a real brick** |
+| USB (libusb, `0694:0002`) | tested with a real NXT 2.0 brick (firmware 1.31): discovery via fantom.dll autostart, device info, battery |
 | Bluetooth (paired bricks via BlueZ, RFCOMM sockets) | BlueZ listing and NXT-G search tested; **connection not yet tested with a real brick** |
 | Firmware update (SAM-BA) | not yet – returns `kStatusFeatureNotImplemented` |
 
@@ -68,6 +68,11 @@ wine "C:/Program Files/LEGO Software/LEGO MINDSTORMS Edu NXT/MINDSTORMSNXT.exe"
 `fantom.dll` starts `nxtbridge` by itself (from its own directory) when nothing listens on
 127.0.0.1:47910, and the bridge exits 120 s after its last client is gone. A bridge you start
 by hand is used as is.
+
+Connecting in NXT-G: open a program first (File → New or any `.rbt`) – only then the
+controller appears at the bottom right of the program area. Its top-left button opens the NXT
+window; there "Communication" → "Scan" → select the brick → "Connect". NXT-G searches only when
+asked: if the brick was plugged in after NXT-G started, click "Scan" again.
 
 ### Settings: `fantom-shim.conf`
 `install.sh` puts a commented `fantom-shim.conf` next to `fantom.dll` (an existing one is kept).
