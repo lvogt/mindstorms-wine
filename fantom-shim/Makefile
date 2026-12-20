@@ -16,9 +16,10 @@ $(B)/nxtbridge: src/nxtbridge.c src/mock_nxt.c src/mock_nxt.h src/bluez.c src/bl
 $(B)/libnxtfantom.so: src/fantom.c src/bridge_client.c src/settings.c src/settings.h src/link.h src/nxt_proto.h | $(B)
 	$(CC) $(CFLAGS) -fPIC -shared -fvisibility=hidden -o $@ src/fantom.c src/bridge_client.c src/settings.c -lpthread
 
-# 32-bit Windows DLL for NXT-G under wine: plain cdecl exports, no MinGW runtime DLLs
+# 32-bit Windows DLL for NXT-G under wine: plain cdecl exports, no MinGW runtime DLLs.
+# _WIN32_WINNT: SRW locks and InitOnce need Vista; older mingw-w64 (Ubuntu 22.04) defaults to XP.
 $(B)/fantom.dll: src/fantom.c src/bridge_client.c src/settings.c src/settings.h src/link.h src/nxt_proto.h | $(B)
-	$(MINGW) $(CFLAGS) -shared -o $@ src/fantom.c src/bridge_client.c src/settings.c \
+	$(MINGW) $(CFLAGS) -D_WIN32_WINNT=0x0600 -shared -o $@ src/fantom.c src/bridge_client.c src/settings.c \
 	    -Wl,--kill-at -static-libgcc -lws2_32
 
 $(B)/test_fantom: test/test_fantom.c $(B)/libnxtfantom.so | $(B)
