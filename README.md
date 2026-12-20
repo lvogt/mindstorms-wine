@@ -6,11 +6,13 @@ with a real NXT brick over **USB and Bluetooth**.
 ## Why
 
 NXT-G was only ever released for Windows and macOS, and it has been discontinued for years. Under
-wine the application itself runs fine (editor, palettes, Robot Educator tutorials), but it cannot
-talk to a brick: all brick communication goes through LEGO's `fantom.dll`, which needs NI-VISA and
-the `fantom.sys` kernel driver. Neither can work under wine, so NXT-G never finds an NXT.
+wine it does not even start: NXT-G loads LEGO's brick driver `fantom.dll` at startup, and that DLL
+needs NI-VISA and the `fantom.sys` kernel driver. Neither can work under wine (the installer
+already crashes at the driver step), so NXT-G stops with "DLL initialisation failed".
 
-This project replaces that driver stack:
+This project replaces that driver stack. With the replacement `fantom.dll`, NXT-G starts and the
+whole application works under wine (editor, palettes, Robot Educator tutorials), and it can talk
+to a real brick:
 
 ```
 NXT-G (wine) ── fantom.dll (this project) ──TCP 127.0.0.1── nxtbridge (native Linux) ── USB / Bluetooth
@@ -79,7 +81,7 @@ wine setup.exe /q /AcceptLicenses yes /r:n
 
 The installer copies the application and then **crashes** at the "LEGO MINDSTORMS NXT Driver" step
 (a D-Bus assertion, see wine bug 53779). That is expected and harmless: the driver is exactly what
-fantom-shim replaces.
+fantom-shim replaces. NXT-G will not start until fantom-shim is installed (step 3).
 
 ### Wine 10.0: `winedevice.exe` at 100 % CPU
 
