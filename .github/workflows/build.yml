@@ -1,0 +1,80 @@
+name: build
+
+# Builds and tests on changes to the shipped files; a v* tag also publishes a GitHub release.
+# Path filters are not evaluated for tag pushes, so every v* tag builds and releases.
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths:
+      - 'fantom-shim/**'
+      - 'mods/**'
+      - 'README.md'
+      - 'LICENSE'
+      - '.github/package.sh'
+      - '.github/workflows/build.yml'
+  pull_request:
+    paths:
+      - 'fantom-shim/**'
+      - 'mods/**'
+      - 'README.md'
+      - 'LICENSE'
+      - '.github/package.sh'
+      - '.github/workflows/build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    # Build on an old base so that nxtbridge runs on every distribution with glibc >= 2.34.
+    container: ubuntu:22.04
+    steps:
+      - name: Install build dependencies
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            ca-certificates git make gcc libc6-dev pkg-config libusb-1.0-0-dev libdbus-1-dev \
+            gcc-mingw-w64-i686 binutils-mingw-w64-i686
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build
+        run: make -C fantom-shim
+
+      - name: Test
+        run: make -C fantom-shim check
+
+      - name: Package
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then version="$GITHUB_REF_NAME"
+          else version=$(printf %.7s "$GITHUB_SHA"); fi
+          .github/package.sh "${GITHUB_REPOSITORY#*/}" "$version" dist
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-archive
+          path: dist/
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-archive
+          path: dist
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --title "$TAG" --generate-notes --verify-tag

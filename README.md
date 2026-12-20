@@ -49,17 +49,18 @@ This repository contains no LEGO software or content. You need your own copies o
 - the **NXT-G 2.1 Education** installer (`NXT_Installer_2.1.0_Global_WIN`)
 - optionally, the **retail NXT 2.0 disc** (or an image of it) for the Robo-Center mod
 
-## 1. Build fantom-shim
+## 1. Get fantom-shim
 
-Packages on Debian/Ubuntu:
+**Prebuilt:** download `…-linux-x86_64.tar.gz` from the GitHub releases page and unpack it. It has the
+same layout as this repository, with `fantom.dll` and `nxtbridge` ready in `fantom-shim/`, so run the
+commands below from the unpacked folder. `nxtbridge` runs on x86_64 distributions with glibc 2.34 or
+newer (Ubuntu 22.04, Debian 12, Fedora 35 and later) and needs `libusb-1.0` and `libdbus-1`, which
+desktop systems normally have.
+
+**From source:** on Debian/Ubuntu
 
 ```sh
-sudo dpkg --add-architecture i386 && sudo apt update
-sudo apt install wine wine32:i386 \
-     gcc make pkg-config libusb-1.0-0-dev libdbus-1-dev gcc-mingw-w64-i686
-```
-
-```sh
+sudo apt install gcc make pkg-config libusb-1.0-0-dev libdbus-1-dev gcc-mingw-w64-i686
 cd fantom-shim
 make          # build/fantom.dll, build/nxtbridge, build/libnxtfantom.so, build/test_fantom
 make check    # optional: API test against a simulated brick
@@ -75,6 +76,8 @@ and a distribution wine with only the 32-bit part installed (Debian/Ubuntu `wine
 associations to your desktop.
 
 ```sh
+sudo apt install wine      # Debian/Ubuntu; for a 32-bit prefix also wine32:i386 (dpkg --add-architecture i386)
+
 export WINEPREFIX=$HOME/wine/nxt WINEDLLOVERRIDES=winemenubuilder.exe=d
 wineboot -i      # if wine offers to download Wine Mono or Gecko: NXT-G needs neither, cancel is fine
 
@@ -100,6 +103,8 @@ On wine 10.0, also switch off wine's Bluetooth driver, see
 [Known issues](#wine-100-winedeviceexe-at-100--cpu).
 
 ## 3. Install the shim and the bridge
+
+From the repository folder (or the unpacked release archive):
 
 ```sh
 # USB access to the brick for normal users (also covers the firmware boot loader)
@@ -211,6 +216,13 @@ wineserver -k
   (Bottles/Flatpak), the simulated brick, portability of the binaries
 - [`NOTES.md`](NOTES.md): research notes on NXT-G's internals (LabVIEW 7.1, `.rbt` format, the retail
   2.0 disc, EV3 software)
+
+## Releases
+
+`.github/workflows/build.yml` builds and tests fantom-shim on Ubuntu 22.04 for every push or pull
+request that changes the shipped files, and keeps the archive as a workflow artifact. Pushing a tag
+`v*` (e.g. `git tag v1.0.0 && git push origin v1.0.0`) also publishes the archive and its SHA-256
+as a GitHub release.
 
 ## License
 

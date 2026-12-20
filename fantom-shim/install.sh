@@ -4,7 +4,9 @@
 set -eu
 prefix=${1:?usage: $0 WINEPREFIX}
 here=$(cd "$(dirname "$0")" && pwd)
-dll="$here/build/fantom.dll"
+# a source checkout has the files in build/ (after make), a release archive next to this script
+if [ -f "$here/build/fantom.dll" ]; then bin="$here/build"; else bin="$here"; fi
+dll="$bin/fantom.dll"
 [ -f "$dll" ] || { echo "build first: make" >&2; exit 1; }
 
 # 32-bit DLLs live in syswow64 on a 64-bit prefix, in system32 on a 32-bit one
@@ -22,7 +24,7 @@ cp "$dll" "$target"
 echo "installed $target"
 
 # fantom.dll starts "nxtbridge" from its own directory when no bridge is running
-bridge="$here/build/nxtbridge"
+bridge="$bin/nxtbridge"
 if [ -x "$bridge" ]; then
     rm -f "$dir/nxtbridge"
     cp "$bridge" "$dir/nxtbridge"
