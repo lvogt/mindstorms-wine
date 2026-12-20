@@ -10,7 +10,7 @@
 - **Brick communication**: VIs → `fantom.dll` (flat C API, 62 `nFANTOM100_*` cdecl functions) →
   NI-VISA (`visa32.dll`, `NiViUsb`, `NiViAsrl`) → `fantom.sys` kernel driver.
 
-## VI inventory (tools/inventory.py, after tools/llb_extract.py)
+## VI inventory
 | part | VIs | with block diagram | note |
 |---|---|---|---|
 | `EditorVIs/Editor.llb` (editor) | 767 .vi | 16 | diagrams stripped, x86 only (6.7 MB) |
@@ -31,12 +31,6 @@ Compressed LLB entries (`CPRF`) are **zero-byte elision**: `u32be size`, `size` 
 - With a stub `fantom.dll` (all calls report "no NXT") in `system32`: **NXT-G starts and the full UI
   works** (start page, Robot Educator via Gecko/Flash, palettes). The stub was later replaced by
   fantom-shim (see below), which covers that case with its mock brick.
-
-## Reproduce
-```sh
-python3 -I tools/llb_extract.py <file.llb> <outdir>      # unpack an LLB
-python3 -I tools/inventory.py <dir>                      # diagram/password/x86 stats
-```
 
 ## .rbt (NXT-G program) import – findings
 - `.rbt` files are LabVIEW 7.1 VIs. Their diagram heap (`BDHP`) is **not compressed** but is a raw
