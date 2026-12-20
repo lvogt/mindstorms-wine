@@ -716,6 +716,16 @@ FANTOM_API void CALLCONV nFANTOM100_iFile_remove(void *file, ViStatus *status)
 }
 
 /* ========================================================= file iterator */
+/* End of a FIND_NEXT / FIND_NEXT_MODULE search. Firmware 1.31 keeps the search handle open
+ * after reporting "no more files/modules" (checked on a real NXT 2.0), so close it here or the
+ * brick runs out of its 16 handles after a few listings. A failing close is harmless. */
+static void close_search_handle(void *nxt, uint8_t opcode, uint8_t handle)
+{
+    uint8_t cmd[3] = { NXT_SYSTEM_REPLY, opcode, handle }, r[NXT_MAX_PACKET];
+    ViStatus s = 0;
+    nxt_cmd(nxt, cmd, 3, r, sizeof r, DEFAULT_TMO, &s);
+}
+
 FANTOM_API void *CALLCONV nFANTOM100_iNXT_createFileIterator(void *nxt, const ViChar *pattern, ViStatus *status)
 {
     flog("createFileIterator(%s)", pattern ? pattern : "(null)");
@@ -764,7 +774,7 @@ FANTOM_API void CALLCONV nFANTOM100_iFileIterator_advance(void *iter, ViStatus *
         memcpy(it->name, r + 4, NXT_NAME_LEN - 1);
         it->size = get_u32(r + 24);
     } else {
-        /* firmware closes the search handle at the end */
+        close_search_handle(it->nxt, NXT_SYS_CLOSE, it->handle);
         it->handle = 0xff;
         it->name[0] = 0;
         it->size = 0;
@@ -866,6 +876,7 @@ FANTOM_API void CALLCONV nFANTOM100_iModuleIterator_advance(void *iter, ViStatus
         it->handle = r[3];
         parse_module(&it->cur, r);
     } else {
+        close_search_handle(it->nxt, NXT_SYS_CLOSE_MODULE, it->handle);
         it->handle = 0xff;
         it->cur.name[0] = 0;
     }

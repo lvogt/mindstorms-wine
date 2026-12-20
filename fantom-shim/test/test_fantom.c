@@ -140,6 +140,36 @@ int main(int argc, char **argv)
         nFANTOM100_iNXT_destroyModule(nxt, loader, &st);
     }
 
+    printf("search handles are released (firmware keeps them open at the end, 16 in total)\n");
+    int ok_rounds = 0;
+    for (int round = 0; round < 20; round++) {
+        int n = 0;
+        st = 0;
+        void *it = nFANTOM100_iNXT_createFileIterator(nxt, "*.*", &st);
+        while (st == 0) {
+            char fn[20];
+            nFANTOM100_iFileIterator_getName(it, fn, &st);
+            if (st) break;
+            n++;
+            nFANTOM100_iFileIterator_advance(it, &st);
+        }
+        st = 0;
+        nFANTOM100_iNXT_destroyFileIterator(nxt, it, &st);
+        int m = 0;
+        it = nFANTOM100_iNXT_createModuleIterator(nxt, "*.*", &st);
+        while (st == 0) {
+            char mn[20];
+            nFANTOM100_iModuleIterator_getName(it, mn, &st);
+            if (st) break;
+            m++;
+            nFANTOM100_iModuleIterator_advance(it, &st);
+        }
+        st = 0;
+        nFANTOM100_iNXT_destroyModuleIterator(nxt, it, &st);
+        if (n == count && m == mods) ok_rounds++;
+    }
+    EXPECT(ok_rounds == 20, "20 full file + module listings in a row: %d complete", ok_rounds);
+
     printf("cleanup\n");
     f = nFANTOM100_iNXT_createFile(nxt, fname, &st);
     nFANTOM100_iFile_remove(f, &st);

@@ -252,7 +252,8 @@ static size_t sys_cmd(mock_nxt *m, const uint8_t *c, size_t len, uint8_t *r)
         r[3] = h;
         memset(r + 4, 0, 24);
         if (h >= MOCK_HANDLES || m->h[h].kind != H_FIND) { r[2] = 0x93; return 28; }
-        if (!find_from(m, &m->h[h], m->h[h].file + 1, r)) { m->h[h].kind = H_FREE; r[2] = 0x87; }
+        /* like firmware 1.31: the handle stays open at the end, the client must close it */
+        if (!find_from(m, &m->h[h], m->h[h].file + 1, r)) r[2] = 0x87;
         return 28;
     }
     case NXT_SYS_FIND_FIRST_MODULE: {
@@ -269,7 +270,7 @@ static size_t sys_cmd(mock_nxt *m, const uint8_t *c, size_t len, uint8_t *r)
         r[3] = h;
         memset(r + 4, 0, 30);
         if (h >= MOCK_HANDLES || m->h[h].kind != H_MODFIND) { r[2] = 0x93; return 34; }
-        if (!find_mod_from(&m->h[h], m->h[h].file + 1, r)) { m->h[h].kind = H_FREE; r[2] = 0x90; }
+        if (!find_mod_from(&m->h[h], m->h[h].file + 1, r)) r[2] = 0x90;
         return 34;
     }
     case NXT_SYS_READ_IOMAP: case NXT_SYS_WRITE_IOMAP: {
