@@ -18,7 +18,7 @@ The same API layer also builds as a native `libnxtfantom.so` (for tests and a fu
 | Program download (`.rxe`), memory tab (list/delete files) | done, tested with NXT-G against the mock; with a real NXT 2.0: program download + run (Robogator 4), memory tab list, upload, delete, download (byte-identical round trip) |
 | Modules / IOMap, data/append files, polling buffers | implemented, tested natively (`make check`) |
 | USB (libusb, `0694:0002`) | tested with a real NXT 2.0 brick (firmware 1.31): discovery via fantom.dll autostart, device info, battery |
-| Bluetooth (paired bricks via BlueZ, RFCOMM sockets) | tested with a real NXT 2.0: search, connect and memory tab in NXT-G, about 30 ms per request (USB: a few ms). Pair with `bluetoothctl` (PIN 1234), see below |
+| Bluetooth (paired bricks via BlueZ, RFCOMM sockets) | tested with a real NXT 2.0: search, connect, memory tab (delete) and program download in NXT-G, about 30 ms per request (USB: a few ms). Pair with `bluetoothctl` (PIN 1234), see below |
 | Firmware update (SAM-BA) | not yet – returns `kStatusFeatureNotImplemented` |
 
 Behaviour that NXT-G relies on was copied from fantom.dll 1.2 by disassembly (status codes,
