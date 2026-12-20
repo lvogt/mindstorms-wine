@@ -83,25 +83,8 @@ The installer copies the application and then **crashes** at the "LEGO MINDSTORM
 (a D-Bus assertion, see wine bug 53779). That is expected and harmless: the driver is exactly what
 fantom-shim replaces. NXT-G will not start until fantom-shim is installed (step 3).
 
-### Wine 10.0: `winedevice.exe` at 100 % CPU
-
-With wine 10.0, one `winedevice.exe` process (the one that hosts wine's USB, HID and Bluetooth
-drivers) often keeps a CPU core fully busy for as long as the prefix runs (in about every second
-start in our tests). The culprit is wine's new Bluetooth driver `winebth.sys`: when the Bluetooth adapter
-starts or stops searching for devices, it trips a D-Bus assertion
-(`dbus_pending_call_set_notify() ... "pending != NULL" failed`), and its event thread then loops
-without pause.
-
-It is fixed in wine 10.2 (merge request 7302), so wine 11 and later are fine; there is no wine 10.0.x
-release with the fix. NXT-G doesn't need `winebth.sys`, because fantom-shim talks to BlueZ through
-nxtbridge directly, so on wine 10.0 turn it off in the prefix:
-
-```sh
-wine reg add 'HKCU\Software\Wine\DllOverrides' /v winebth.sys /t REG_SZ /d "" /f
-wineserver -k
-```
-
-(or add `winebth.sys=d` to `WINEDLLOVERRIDES`).
+On wine 10.0, also switch off wine's Bluetooth driver, see
+[Known issues](#wine-100-winedeviceexe-at-100--cpu).
 
 ## 3. Install the shim and the bridge
 
@@ -189,6 +172,29 @@ fwflash "$WINEPREFIX/drive_c/Program Files/LEGO Software/LEGO MINDSTORMS Edu NXT
 ```
 
 Flashing erases all files on the brick.
+
+## Known issues
+
+### Wine 10.0: `winedevice.exe` at 100 % CPU
+
+With wine 10.0, one `winedevice.exe` process (the one that hosts wine's USB, HID and Bluetooth
+drivers) often keeps a CPU core fully busy for as long as the prefix runs (in about every second
+start in our tests). The culprit is wine's new Bluetooth driver `winebth.sys`: when the Bluetooth adapter
+starts or stops searching for devices, it trips a D-Bus assertion
+(`dbus_pending_call_set_notify() ... "pending != NULL" failed`), and its event thread then loops
+without pause.
+
+It is fixed in wine 10.2 (merge request 7302), so wine 11 and later are fine; there is no wine 10.0.x
+release with the fix. NXT-G doesn't need `winebth.sys`, because fantom-shim talks to BlueZ through
+nxtbridge directly, so on wine 10.0 turn it off in the prefix
+(with `WINEPREFIX` set as in step 2):
+
+```sh
+wine reg add 'HKCU\Software\Wine\DllOverrides' /v winebth.sys /t REG_SZ /d "" /f
+wineserver -k
+```
+
+(or add `winebth.sys=d` to `WINEDLLOVERRIDES`).
 
 ## More
 
