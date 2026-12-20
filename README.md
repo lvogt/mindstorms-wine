@@ -29,7 +29,8 @@ With these, old NXT bricks and the original NXT-G programs (`.rbt`) stay usable 
 
 ### What works
 
-Tested with NXT-G 2.1 Education under wine 10 (Ubuntu) and a real NXT 2.0 brick (firmware 1.31):
+Tested with NXT-G 2.1 Education under wine 10 (Ubuntu, 32-bit prefix) and a real NXT 2.0 brick
+(firmware 1.31):
 
 - find and connect to the brick over USB and Bluetooth, read battery and firmware info, rename it
 - download and run programs
@@ -37,8 +38,9 @@ Tested with NXT-G 2.1 Education under wine 10 (Ubuntu) and a real NXT 2.0 brick 
 - data logging and live sensor values in a block's feedback box
 
 Firmware updates are **not** done through NXT-G. Use `fwflash` from libnxt instead (see
-[Firmware update](#firmware-update)). The retail NXT-G 2.0 has only been tested against the built-in
-simulated brick so far. Details and the full status are in [`fantom-shim/README.md`](fantom-shim/README.md).
+[Firmware update](#firmware-update)). The retail NXT-G 2.0 and a 64-bit (WoW64) prefix under wine 11
+have only been tested against the built-in simulated brick so far. Details and the full status are
+in [`fantom-shim/README.md`](fantom-shim/README.md).
 
 ### What you need
 
@@ -65,12 +67,16 @@ make check    # optional: API test against a simulated brick
 
 ## 2. Install NXT-G 2.1 Education under wine
 
-Use a separate 32-bit prefix. `winemenubuilder.exe=d` keeps wine from adding menu entries and file
+Use a separate prefix. NXT-G is a 32-bit program, but it does not need a 32-bit prefix: both a
+32-bit prefix (`WINEARCH=win32`) and a 64-bit WoW64 prefix (`WINEARCH=win64`, wine's default) work.
+Use whichever your wine supports: a pure WoW64 build such as WineHQ's wine 11 has no 32-bit prefixes,
+and a distribution wine with only the 32-bit part installed (Debian/Ubuntu `wine32` without
+`wine64`) has no 64-bit ones. `winemenubuilder.exe=d` keeps wine from adding menu entries and file
 associations to your desktop.
 
 ```sh
-export WINEPREFIX=$HOME/wine/nxt WINEARCH=win32 WINEDLLOVERRIDES=winemenubuilder.exe=d
-wineboot -i
+export WINEPREFIX=$HOME/wine/nxt WINEDLLOVERRIDES=winemenubuilder.exe=d
+wineboot -i      # if wine offers to download Wine Mono or Gecko: NXT-G needs neither, cancel is fine
 
 # optional: replace the prefix's links to your home directories (Desktop, Documents, ...) with plain folders
 for d in "$WINEPREFIX/drive_c/users/$USER"/*; do [ -L "$d" ] && rm "$d" && mkdir "$d"; done
@@ -82,6 +88,13 @@ wine setup.exe /q /AcceptLicenses yes /r:n
 The installer copies the application and then **crashes** at the "LEGO MINDSTORMS NXT Driver" step
 (a D-Bus assertion, see wine bug 53779). That is expected and harmless: the driver is exactly what
 fantom-shim replaces. NXT-G will not start until fantom-shim is installed (step 3).
+
+The program folder depends on the prefix type. The steps below refer to it as `$NXTG`:
+
+```sh
+NXTG="$WINEPREFIX/drive_c/Program Files (x86)/LEGO Software/LEGO MINDSTORMS Edu NXT"      # 64-bit prefix
+[ -d "$NXTG" ] || NXTG="$WINEPREFIX/drive_c/Program Files/LEGO Software/LEGO MINDSTORMS Edu NXT"   # 32-bit prefix
+```
 
 On wine 10.0, also switch off wine's Bluetooth driver, see
 [Known issues](#wine-100-winedeviceexe-at-100--cpu).
@@ -105,13 +118,10 @@ such as the port, logging or a simulated brick (`--mock`) are in `fantom-shim.co
 
 ## 4. Start NXT-G and connect
 
-A small launcher, e.g. `$HOME/wine/nxt/run`:
+With `WINEPREFIX` set as in step 2 (there are no menu entries, as winemenubuilder is off):
 
 ```sh
-#!/bin/sh
-export WINEPREFIX="$(cd "$(dirname "$0")" && pwd)" WINEARCH=win32 \
-       WINEDLLOVERRIDES=winemenubuilder.exe=d WINEDEBUG=-all
-cd "$WINEPREFIX/drive_c/Program Files/LEGO Software/LEGO MINDSTORMS Edu NXT" && exec wine MINDSTORMSNXT.exe
+cd "$NXTG" && wine MINDSTORMSNXT.exe
 ```
 
 In NXT-G, open a program first (File → New, or any `.rbt`). The controller then appears at the
@@ -152,9 +162,8 @@ Educator. NXT 2.0 doesn't need to be installed.
 ```sh
 sudo apt install python3 cabextract 7zip      # 7zip (older releases: p7zip-full) only for disc images
 
-EDU="$WINEPREFIX/drive_c/Program Files/LEGO Software/LEGO MINDSTORMS Edu NXT"
-mods/robocenter/install-robocenter.sh "$EDU" /path/to/mindstorms.iso   # or a mounted/copied disc
-mods/robocenter/install-robocenter.sh --remove "$EDU"                  # undo
+mods/robocenter/install-robocenter.sh "$NXTG" /path/to/mindstorms.iso   # or a mounted/copied disc
+mods/robocenter/install-robocenter.sh --remove "$NXTG"                  # undo
 ```
 
 The tutorials exist in German, English, French and Dutch; other languages get English.
@@ -168,7 +177,7 @@ Close NXT-G first, then flash the firmware file that ships with NXT-G:
 
 ```sh
 sudo apt install libnxt
-fwflash "$WINEPREFIX/drive_c/Program Files/LEGO Software/LEGO MINDSTORMS Edu NXT/engine/Firmware/LEGO MINDSTORMS NXT Firmware V1.31.rfw"
+fwflash "$NXTG/engine/Firmware/LEGO MINDSTORMS NXT Firmware V1.31.rfw"
 ```
 
 Flashing erases all files on the brick.

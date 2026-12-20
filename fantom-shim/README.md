@@ -32,7 +32,9 @@ make check      # API test against a private mock bridge
 ```
 
 ## Install NXT-G 2.1 under wine
-Tested with wine 10 (Ubuntu), 32-bit prefix:
+Tested with wine 10 (Ubuntu), 32-bit prefix, as below. A 64-bit WoW64 prefix works as well (tested
+with WineHQ wine 11 against the mock: start, search, connect, program download); there `install.sh`
+puts the files into `syswow64` and NXT-G is installed under `Program Files (x86)`.
 ```sh
 export WINEPREFIX=$PWD/nxt-prefix WINEARCH=win32 WINEDLLOVERRIDES=winemenubuilder.exe=d
 wineboot -i
