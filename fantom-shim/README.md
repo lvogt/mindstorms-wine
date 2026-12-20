@@ -15,7 +15,7 @@ The same API layer also builds as a native `libnxtfantom.so` (for tests and a fu
 |---|---|
 | Brick discovery, connect, firmware/device info, rename | done, tested with NXT-G against the mock |
 | Direct commands (battery, tones, run/stop program, …) | done, tested with NXT-G against the mock |
-| Program download (`.rxe`), memory tab (list/delete files) | done, tested with NXT-G against the mock |
+| Program download (`.rxe`), memory tab (list/delete files) | done, tested with NXT-G against the mock; memory tab also with a real NXT 2.0 |
 | Modules / IOMap, data/append files, polling buffers | implemented, tested natively (`make check`) |
 | USB (libusb, `0694:0002`) | tested with a real NXT 2.0 brick (firmware 1.31): discovery via fantom.dll autostart, device info, battery |
 | Bluetooth (paired bricks via BlueZ, RFCOMM sockets) | BlueZ listing and NXT-G search tested; **connection not yet tested with a real brick** |
