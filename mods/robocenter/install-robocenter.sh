@@ -104,10 +104,18 @@ fi
 rm -rf "$dest"
 cp -R "$ret" "$dest"
 
-# 2. its only absolute path: siteRoot -> new location, as a URL like the Edu one
-edu_root=$(sed -n 's/^[[:space:]]*siteRoot[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "$edu/globalvars.js" | head -n 1)
-[ -n "$edu_root" ] || { echo "cannot read siteRoot from $edu/globalvars.js" >&2; exit 1; }
-printf 'siteRoot = "%srobocenter/";\r\n' "$edu_root" > "$dest/globalvars.js"
+# 2. its only absolute path: siteRoot. Not copied from the Edu globalvars.js: NXT-G rewrites
+#    that one at every start, and before the first start it still holds LEGO's development
+#    path (file:///W|/clients/...). The copy works out its own location from the page that
+#    loads it (all its pages live below robocenter/); the fallback is the URL NXT-G would use
+#    for this folder inside a wine prefix (drive_c -> C:).
+fallback=$(python3 -I -c '
+import sys, urllib.parse
+p = sys.argv[1]
+i = p.find("/drive_c/")
+print("file:///C|/" + urllib.parse.quote(p[i + 9:].strip("/"), safe="/") + "/" if i >= 0 else "")
+' "$dest")
+printf '// robocenter-mod: location of this copy, taken from the page that loads this file\r\nsiteRoot = (function () {\r\n    var h = String(document.location.href), i = h.lastIndexOf("/robocenter/");\r\n    return i >= 0 ? h.substring(0, i + 12) : "%s";\r\n})();\r\n' "$fallback" > "$dest/globalvars.js"
 
 # 3. language: the Education one if the 2.0 content has it (de/en/fr/nl), else English
 lang=$(sed -n 's/^[[:space:]]*lang[[:space:]]*=[[:space:]]*"\([a-z]*\)".*/\1/p' "$edu/lang.js" | head -n 1)
