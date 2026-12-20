@@ -489,8 +489,8 @@ static void firmware_hint(void)
     if (shown++) return;
     static const char text[] =
         "Firmware updates are not supported by fantom-shim. Your NXT was not changed.\n\n"
-        "On Linux, use fwflash from libnxt instead (package \"libnxt\") while NXT-G is closed:\n\n"
-        "    fwflash \"<NXT-G folder>/engine/Firmware/LEGO MINDSTORMS NXT Firmware V1.31.rfw\"\n\n"
+        "On Linux, use fwflash from libnxt instead (package \"libnxt\") while NXT-G is closed. "
+        "The firmware file is in NXT-G's engine\\Firmware folder.\n\n"
         "A brick that only clicks is already in firmware download mode. Otherwise fwflash "
         "resets it, or hold the reset button (pin hole under the USB port) for 5 seconds. "
         "Flashing erases all files on the brick.";
