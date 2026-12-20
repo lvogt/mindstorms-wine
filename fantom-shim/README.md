@@ -19,7 +19,7 @@ The same API layer also builds as a native `libnxtfantom.so` (for tests and a fu
 | Modules / IOMap, data/append files, polling buffers | tested natively (`make check`); NXT-G data logging (ultrasonic sensor, 10 s) and the live value in a sensor block's feedback box with a real NXT 2.0 over Bluetooth |
 | USB (libusb, `0694:0002`) | tested with a real NXT 2.0 brick (firmware 1.31): discovery via fantom.dll autostart, device info, battery |
 | Bluetooth (paired bricks via BlueZ, RFCOMM sockets) | tested with a real NXT 2.0: search, connect, memory tab (delete) and program download in NXT-G, about 30 ms per request (USB: a few ms). Pair with `bluetoothctl` (PIN 1234), see below |
-| Firmware update (SAM-BA) | not yet – returns `kStatusFeatureNotImplemented` |
+| Firmware update (SAM-BA) | not supported: NXT-G shows a hint to use `fwflash` (libnxt), the brick is left untouched – see below |
 
 Behaviour that NXT-G relies on was copied from fantom.dll 1.2 by disassembly (status codes,
 "error in → call is skipped", direct-command framing, `isPaired("USB…") == true`, iterator end codes).
@@ -101,6 +101,18 @@ NXT-G's "Search" then lists every paired NXT (found by LEGO's address prefix 00:
 "toy/robot" device class) and connects over an RFCOMM socket; no `rfcomm bind` needed. A passkey
 NXT-G asks for is not used – the pairing in BlueZ counts. Expect about 30 ms per request (the
 brick's Bluetooth module switching direction), so NXT-G feels slower than over USB. `--no-bt` turns this off; `--bt /dev/rfcommN` still works for bound ttys.
+
+### Firmware update / recovery
+Not done by fantom-shim. When NXT-G starts a firmware update, the shim refuses to reboot the
+brick into its boot loader (where it would be left clicking without a flasher) and shows a message
+pointing to `fwflash` from libnxt (Debian/Ubuntu package `libnxt`), which handles this well,
+including a brick that only clicks:
+```sh
+fwflash ".../LEGO MINDSTORMS Edu NXT/engine/Firmware/LEGO MINDSTORMS NXT Firmware V1.31.rfw"
+```
+Close NXT-G first. A clicking brick is already in the boot loader (USB `03eb:6124`, covered by the
+udev rule); otherwise `fwflash` resets it, or hold the reset button in the pin hole under the USB
+port for 5 seconds. Flashing erases all files on the brick.
 
 ### Other options
 - No brick at hand: `bridge_args = --mock` adds a simulated NXT ("MockNXT", firmware 1.31,

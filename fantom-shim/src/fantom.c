@@ -480,18 +480,38 @@ FANTOM_API void CALLCONV nFANTOM100_iNXT_bluetoothFactoryReset(void *nxt, ViStat
     nxt_cmd(nxt, cmd, 2, r, sizeof r, DEFAULT_TMO, status);
 }
 
+/* Firmware updates are left to fwflash (libnxt). Tell the user once per process: on stderr
+ * and, under Windows/wine, in a message box (user32 loaded on demand, so the DLL keeps its
+ * small import list). */
+static void firmware_hint(void)
+{
+    static int shown;
+    if (shown++) return;
+    static const char text[] =
+        "Firmware updates are not supported by fantom-shim. Your NXT was not changed.\n\n"
+        "On Linux, use fwflash from libnxt instead (package \"libnxt\") while NXT-G is closed:\n\n"
+        "    fwflash \"<NXT-G folder>/engine/Firmware/LEGO MINDSTORMS NXT Firmware V1.31.rfw\"\n\n"
+        "A brick that only clicks is already in firmware download mode. Otherwise fwflash "
+        "resets it, or hold the reset button (pin hole under the USB port) for 5 seconds. "
+        "Flashing erases all files on the brick.";
+    fprintf(stderr, "[fantom] %s\n", text);
+#ifdef _WIN32
+    HMODULE u = LoadLibraryA("user32.dll");
+    typedef int (WINAPI *msgbox_fn)(HWND, LPCSTR, LPCSTR, UINT);
+    msgbox_fn mb = u ? (msgbox_fn)(void *)GetProcAddress(u, "MessageBoxA") : NULL;
+    if (mb) mb(NULL, text, "fantom-shim: NXT firmware update", MB_OK | MB_ICONINFORMATION | MB_SETFOREGROUND);
+#endif
+    shown = 1;
+}
+
 FANTOM_API void CALLCONV nFANTOM100_iNXT_bootIntoFirmwareDownloadMode(const ViChar *resource, ViStatus *status)
 {
-    flog("bootIntoFirmwareDownloadMode(%s)", resource ? resource : "(null)");
+    flog("bootIntoFirmwareDownloadMode(%s) [refused: firmware update not supported, see fwflash]",
+         resource ? resource : "(null)");
     ENTER(status, );
-    int32_t st = 0;
-    nxt_link *l = link_open(resource, &st);
-    if (!l) { set_status(status, st ? st : VI_ERROR_RSRC_NFOUND); return; }
-    uint8_t cmd[21] = { NXT_SYSTEM_REPLY, NXT_SYS_BOOT }, r[NXT_MAX_PACKET];
-    memcpy(cmd + 2, "Let's dance: SAMBA", 18);
-    size_t got = 0;
-    link_xfer(l, cmd, sizeof cmd, 1, r, sizeof r, &got, 2000); /* brick resets; reply optional */
-    link_close(l);
+    /* Not rebooting the brick into SAM-BA: without a flasher here it would be left clicking. */
+    firmware_hint();
+    set_status(status, kStatusFeatureNotImplemented);
 }
 
 FANTOM_API void CALLCONV nFANTOM100_iNXT_findDeviceInFirmwareDownloadMode(ViChar resource[], ViStatus *status)
@@ -508,10 +528,11 @@ FANTOM_API void CALLCONV nFANTOM100_iNXT_findDeviceInFirmwareDownloadMode(ViChar
 
 FANTOM_API void CALLCONV nFANTOM100_iNXT_downloadFirmware(void *nxt, const ViByte *fw, ViUInt32 size, ViStatus *status)
 {
-    flog("downloadFirmware(%u bytes) [not implemented yet]", size);
+    flog("downloadFirmware(%u bytes) [not supported, see fwflash]", size);
     (void)fw;
     ENTER(status, );
     CHECK(nxt, T_NXT, status, );
+    firmware_hint();
     set_status(status, kStatusFeatureNotImplemented);
 }
 
