@@ -31,14 +31,14 @@ With these, old NXT bricks and the original NXT-G programs (`.rbt`) stay usable 
 
 Tested with NXT-G 2.1 Education under wine 10 (Ubuntu) and a real NXT 2.0 brick (firmware 1.31):
 
-- find and connect to the brick over USB and Bluetooth, rename it, read battery and firmware info
+- find and connect to the brick over USB and Bluetooth, read battery and firmware info
 - download and run programs
 - memory tab: list, upload, delete files
 - data logging and live sensor values in a block's feedback box
 
 Firmware updates are **not** done through NXT-G. Use `fwflash` from libnxt instead (see
-[Firmware update](#firmware-update)). The retail NXT-G 2.0 has only been tested against the built-in
-simulated brick so far. Details and the full status are in [`fantom-shim/README.md`](fantom-shim/README.md).
+[Firmware update](#firmware-update)). Renaming the brick and the retail NXT-G 2.0 have only been
+tested against the built-in simulated brick so far. Details and the full status are in [`fantom-shim/README.md`](fantom-shim/README.md).
 
 ### What you need
 
