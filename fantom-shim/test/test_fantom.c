@@ -41,6 +41,8 @@ void *nFANTOM100_iModuleIterator_getModule(void *it, ViStatus *st);
 void nFANTOM100_iNXT_destroyModule(void *n, void *m, ViStatus *st);
 ViUInt32 nFANTOM100_iModule_getModuleID(void *m, ViStatus *st);
 ViUInt32 nFANTOM100_iModule_readIOMap(void *m, ViUInt32 off, ViUInt32 n, uint8_t *b, ViStatus *st);
+void nFANTOM100_iNXT_bootIntoFirmwareDownloadMode(const char *res, ViStatus *st);
+void nFANTOM100_iNXT_findDeviceInFirmwareDownloadMode(char *res, ViStatus *st);
 
 static int fails;
 #define EXPECT(cond, ...) do { if (cond) printf("  ok   " __VA_ARGS__); else { printf("  FAIL " __VA_ARGS__); fails++; } printf("\n"); } while (0)
@@ -184,6 +186,25 @@ int main(int argc, char **argv)
         EXPECT(st == 0 && !strcmp(name, "Renamed"), "setName -> '%s'", name);
         nFANTOM100_iNXT_setName(nxt, "MockNXT", &st);
     }
+    printf("firmware update is refused without leaving NXT-G waiting for a SAM-BA brick\n");
+    char fwres[256] = "";
+    ViStatus fst = 0;
+    nFANTOM100_iNXT_bootIntoFirmwareDownloadMode(res, &fst);
+    EXPECT(fst == -142099, "bootIntoFirmwareDownloadMode refused (%d)", fst);
+    fst = 0;
+    st = 0;
+    nFANTOM100_iNXT_getDeviceInfo(nxt, name, bt, sig, &flash, &st);
+    EXPECT(st == 0, "brick was not rebooted (still answers)");
+    nFANTOM100_iNXT_findDeviceInFirmwareDownloadMode(fwres, &fst);
+    EXPECT(fst == 0 && strstr(fwres, "0x03EB"), "findDevice then reports a placeholder: %s", fwres);
+    fst = 0;
+    void *fwnxt = nFANTOM100_createNXT(fwres, &fst, 0);
+    EXPECT(!fwnxt && fst < 0, "placeholder cannot be opened (%d)", fst);
+    fst = 0;
+    fwres[0] = 0;
+    nFANTOM100_iNXT_findDeviceInFirmwareDownloadMode(fwres, &fst);
+    EXPECT(fst < 0 && !fwres[0], "placeholder reported only once (then %d)", fst);
+
     nFANTOM100_destroyNXT(nxt, &st);
     printf(fails ? "\n%d FAILURE(S)\n" : "\nall tests passed\n", fails);
     return fails != 0;

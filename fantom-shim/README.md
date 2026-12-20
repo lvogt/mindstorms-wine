@@ -106,7 +106,10 @@ brick's Bluetooth module switching direction), so NXT-G feels slower than over U
 Not done by fantom-shim. When NXT-G starts a firmware update, the shim refuses to reboot the
 brick into its boot loader (where it would be left clicking without a flasher) and shows a message
 pointing to `fwflash` from libnxt (Debian/Ubuntu package `libnxt`), which handles this well,
-including a brick that only clicks:
+including a brick that only clicks. NXT-G then reports "NXT-Gerät ist nicht mehr angebunden" and
+the firmware dialog can be closed. (NXT-G ignores errors from the reboot call and would wait
+for a brick in boot-loader mode forever, so the shim reports one placeholder device that cannot
+be opened.)
 ```sh
 fwflash ".../LEGO MINDSTORMS Edu NXT/engine/Firmware/LEGO MINDSTORMS NXT Firmware V1.31.rfw"
 ```

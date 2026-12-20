@@ -483,6 +483,9 @@ FANTOM_API void CALLCONV nFANTOM100_iNXT_bluetoothFactoryReset(void *nxt, ViStat
 /* Firmware updates are left to fwflash (libnxt). Tell the user once per process: on stderr
  * and, under Windows/wine, in a message box (user32 loaded on demand, so the DLL keeps its
  * small import list). */
+#define FIRMWARE_PLACEHOLDER "USB0::0x03EB::0x6124::FANTOM-SHIM::RAW"
+static int firmware_refused;
+
 static void firmware_hint(void)
 {
     static int shown;
@@ -510,6 +513,7 @@ FANTOM_API void CALLCONV nFANTOM100_iNXT_bootIntoFirmwareDownloadMode(const ViCh
          resource ? resource : "(null)");
     ENTER(status, );
     /* Not rebooting the brick into SAM-BA: without a flasher here it would be left clicking. */
+    firmware_refused = 1;
     firmware_hint();
     set_status(status, kStatusFeatureNotImplemented);
 }
@@ -517,6 +521,14 @@ FANTOM_API void CALLCONV nFANTOM100_iNXT_bootIntoFirmwareDownloadMode(const ViCh
 FANTOM_API void CALLCONV nFANTOM100_iNXT_findDeviceInFirmwareDownloadMode(ViChar resource[], ViStatus *status)
 {
     ENTER(status, );
+    /* After a refused reboot no brick will ever show up in SAM-BA mode, and NXT-G polls this
+     * once a second until one does (errors are ignored). Report a placeholder that nobody can
+     * open: NXT-G moves on, fails to open it and ends the update with an error. */
+    if (firmware_refused) {
+        firmware_refused = 0; /* once: a real clicking brick is found again on the next try */
+        copy_out(resource, FIRMWARE_PLACEHOLDER, RESOURCE_LEN);
+        return;
+    }
     char list[2048] = "";
     int32_t r = link_list(2, 0, list, sizeof list);
     if (r) { set_status(status, r); return; }
