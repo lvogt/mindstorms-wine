@@ -28,16 +28,14 @@ Compressed LLB entries (`CPRF`) are **zero-byte elision**: `u32be size`, `size` 
 - `setup.exe /q /AcceptLicenses yes /r:n` installs the app, then crashes (D-Bus assertion) at the
   NXT driver (fantom/VISA) step – the same failure as wine bug 53779.
 - With the real `fantom.dll`: "DLL initialisation failed" (NI-VISA not configured).
-- With **`fantom-stub/fantom.dll`** (all calls report "no NXT") in `system32`: **NXT-G starts and the full UI
-  works** (start page, Robot Educator via Gecko/Flash, palettes).
+- With a stub `fantom.dll` (all calls report "no NXT") in `system32`: **NXT-G starts and the full UI
+  works** (start page, Robot Educator via Gecko/Flash, palettes). The stub was later replaced by
+  fantom-shim (see below), which covers that case with its mock brick.
 
 ## Reproduce
 ```sh
 python3 -I tools/llb_extract.py <file.llb> <outdir>      # unpack an LLB
 python3 -I tools/inventory.py <dir>                      # diagram/password/x86 stats
-python3 -I tools/fantom_arity.py <real fantom.dll>       # export arity -> work/fantom_arity.txt
-# regenerate the stub: see the generator in this repo's history / fantom-stub/fantom_stub.c
-i686-w64-mingw32-gcc -O2 -shared -o fantom-stub/fantom.dll fantom-stub/fantom_stub.c -Wl,--kill-at
 ```
 
 ## .rbt (NXT-G program) import – findings
