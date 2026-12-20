@@ -18,7 +18,7 @@ The same API layer also builds as a native `libnxtfantom.so` (for tests and a fu
 | Program download (`.rxe`), memory tab (list/delete files) | done, tested with NXT-G against the mock; with a real NXT 2.0: program download + run (Robogator 4), memory tab list, upload, delete, download (byte-identical round trip) |
 | Modules / IOMap, data/append files, polling buffers | implemented, tested natively (`make check`) |
 | USB (libusb, `0694:0002`) | tested with a real NXT 2.0 brick (firmware 1.31): discovery via fantom.dll autostart, device info, battery |
-| Bluetooth (paired bricks via BlueZ, RFCOMM sockets) | BlueZ listing and NXT-G search tested; **connection not yet tested with a real brick** |
+| Bluetooth (paired bricks via BlueZ, RFCOMM sockets) | tested with a real NXT 2.0: search, connect and memory tab in NXT-G, about 30 ms per request (USB: a few ms). Pair with `bluetoothctl` (PIN 1234), see below |
 | Firmware update (SAM-BA) | not yet – returns `kStatusFeatureNotImplemented` |
 
 Behaviour that NXT-G relies on was copied from fantom.dll 1.2 by disassembly (status codes,
@@ -86,10 +86,21 @@ Environment variables override it; `FANTOM_SHIM_CONF` points to another file.
 | `log` | `FANTOM_SHIM_LOG` | trace every API call: `stderr` or a file (`Z:\tmp\fantom.log`) |
 
 ### Bluetooth
-Pair the brick once with BlueZ (e.g. `bluetoothctl`: `scan on`, `pair 00:16:53:…`, confirm the
-PIN on the brick, default 1234). NXT-G's "Search" then lists every paired NXT (found by LEGO's
-address prefix 00:16:53 or the "toy/robot" device class) and connects over an RFCOMM socket;
-no `rfcomm bind` needed. `--no-bt` turns this off; `--bt /dev/rfcommN` still works for bound ttys.
+Pair the brick once with BlueZ. The NXT only does legacy PIN pairing, and desktop wizards
+(e.g. KDE's) tend to use their own random PIN, which fails with "Authentication Failed". With
+`bluetoothctl` you type the PIN yourself (brick: Bluetooth on and visible):
+```
+agent KeyboardOnly
+default-agent
+scan on                      # until the brick appears, then: scan off
+pair 00:16:53:XX:XX:XX       # "Enter PIN code:" -> 1234
+                             # brick beeps and shows passkey 1234 -> confirm with the orange button
+trust 00:16:53:XX:XX:XX
+```
+NXT-G's "Search" then lists every paired NXT (found by LEGO's address prefix 00:16:53 or the
+"toy/robot" device class) and connects over an RFCOMM socket; no `rfcomm bind` needed. A passkey
+NXT-G asks for is not used – the pairing in BlueZ counts. Expect about 30 ms per request (the
+brick's Bluetooth module switching direction), so NXT-G feels slower than over USB. `--no-bt` turns this off; `--bt /dev/rfcommN` still works for bound ttys.
 
 ### Other options
 - No brick at hand: `bridge_args = --mock` adds a simulated NXT ("MockNXT", firmware 1.31,
