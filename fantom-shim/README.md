@@ -1,5 +1,7 @@
 # fantom-shim – LEGO NXT driver replacement for NXT-G on Linux
 
+Part of [mindstorms-wine](https://github.com/lvogt/mindstorms-wine).
+
 NXT-G 2.x talks to the brick only through LEGO's `fantom.dll` (→ NI-VISA → `fantom.sys`
 kernel driver), which cannot work under wine. This is an open re-implementation of the
 Fantom C API (`nFANTOM100_*`, all 62 exports) plus a small native helper that owns the hardware:

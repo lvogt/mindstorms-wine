@@ -3,6 +3,8 @@
 Run the original **LEGO MINDSTORMS NXT-G 2.x** programming software on Linux with wine, and use it
 with a real NXT brick over **USB and Bluetooth**.
 
+Project home, source and releases: <https://github.com/lvogt/mindstorms-wine>
+
 ## Why
 
 NXT-G was only ever released for Windows and macOS, and it has been discontinued for years. Under
@@ -51,7 +53,8 @@ This repository contains no LEGO software or content. You need your own copies o
 
 ## 1. Get fantom-shim
 
-**Prebuilt:** download `…-linux-x86_64.tar.gz` from the GitHub releases page and unpack it. It has the
+**Prebuilt:** download `mindstorms-wine-<version>-linux-x86_64.tar.gz` from the
+[releases page](https://github.com/lvogt/mindstorms-wine/releases) and unpack it. It has the
 same layout as this repository, with `fantom.dll` and `nxtbridge` ready in `fantom-shim/`, so run the
 commands below from the unpacked folder. `nxtbridge` runs on x86_64 distributions with glibc 2.34 or
 newer (Ubuntu 22.04, Debian 12, Fedora 35 and later) and needs `libusb-1.0` and `libdbus-1`, which
@@ -221,8 +224,8 @@ wineserver -k
 
 `.github/workflows/build.yml` builds and tests fantom-shim on Ubuntu 22.04 for every push or pull
 request that changes the shipped files, and keeps the archive as a workflow artifact. Pushing a tag
-`v*` (e.g. `git tag v1.0.0 && git push origin v1.0.0`) also publishes the archive and its SHA-256
-as a GitHub release.
+`v*` (e.g. `git tag v1.0.0 && git push origin v1.0.0`) also publishes the archive, its SHA-256
+and this README as a GitHub release.
 
 ## License
 

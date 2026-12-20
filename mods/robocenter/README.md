@@ -1,5 +1,7 @@
 # Robo-Center section for the Education Robot Educator
 
+Part of [mindstorms-wine](https://github.com/lvogt/mindstorms-wine).
+
 Adds the tutorials of the retail **LEGO MINDSTORMS NXT 2.0** software ("Robo-Center":
 Shooterbot, Color Sorter, Robogator, Alpha Rex, with building and programming guides and
 their example programs) as one more button to the **Education NXT-G 2.1** "Robot Educator".

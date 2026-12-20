@@ -32,4 +32,5 @@ chmod 755 "$d/fantom-shim/install.sh" "$d/fantom-shim/nxtbridge" "$d/mods/roboce
 
 tar -C "$stage" --owner=0 --group=0 --numeric-owner -czf "$out/$archive" "$base"
 (cd "$out" && sha256sum "$archive" > "$archive.sha256")
+cp "$root/README.md" "$out/README.md"      # readable on the release page without unpacking
 echo "$out/$archive"
